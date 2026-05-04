@@ -64,6 +64,16 @@ export interface AIRoute {
   color: string;
 }
 
+export interface Notification {
+  id: string;
+  title: string;
+  message: string;
+  type: "warning" | "info" | "success" | "error";
+  link?: string;
+  read: boolean;
+  timestamp: string;
+}
+
 export const initialTrips: Trip[] = [
   { id: "TRIP-1001", route: "Houston TX → Fresno CA", truck: "T-104", trailer: "RGN-55", states: ["TX", "CA"], status: "Partially Filed", stateStatuses: [{ state: "TX", status: "Covered by Annual Permit", color: "purple" }, { state: "CA", status: "Waiting Admin Review", color: "yellow" }], startDate: "May 10 2026", lastUpdated: "May 8 2026" },
   { id: "TRIP-1002", route: "Dallas TX → Austin TX", truck: "T-205", trailer: "STEP-48", states: ["TX"], status: "Approved", stateStatuses: [{ state: "TX", status: "Approved", color: "green" }], startDate: "May 11 2026", lastUpdated: "May 9 2026" },
@@ -142,6 +152,11 @@ export const initialDocuments: Document[] = [
   { id: "10", name: "rpa-trace-california-RPA-2044.zip", type: "zip" },
 ];
 
+export const initialNotifications: Notification[] = [
+  { id: "N-001", title: "Permit Expiring Soon", message: "CA-ANN-66182 expires Jun 30, 2026 — renew before it lapses.", type: "warning", link: "/annual-permits", read: false, timestamp: "May 4, 08:15 AM" },
+  { id: "N-002", title: "RPA Job Failed", message: "RPA-2046 failed on CA portal — portal timeout. Manual review needed.", type: "error", link: "/rpa-jobs/RPA-2046", read: false, timestamp: "May 4, 09:30 AM" },
+];
+
 export const initialAIRoutes: AIRoute[] = [
   { tripId: "TRIP-1001", route: "Houston→Fresno", confidence: "87%", status: "Human Review Required", color: "yellow" },
   { tripId: "TRIP-1002", route: "Dallas→Austin", confidence: "94%", status: "Ready", color: "green" },
@@ -165,6 +180,10 @@ interface AppState {
   updateRpaJobStatus: (id: string, status: string, color: string) => void;
   documents: Document[];
   aiRoutes: AIRoute[];
+  notifications: Notification[];
+  addNotification: (n: Notification) => void;
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
 }
 
 export const useStore = create<AppState>((set) => ({
@@ -179,4 +198,12 @@ export const useStore = create<AppState>((set) => ({
   })),
   documents: initialDocuments,
   aiRoutes: initialAIRoutes,
+  notifications: initialNotifications,
+  addNotification: (n) => set((state) => ({ notifications: [n, ...state.notifications] })),
+  markNotificationRead: (id) => set((state) => ({
+    notifications: state.notifications.map((n) => n.id === id ? { ...n, read: true } : n)
+  })),
+  markAllNotificationsRead: () => set((state) => ({
+    notifications: state.notifications.map((n) => ({ ...n, read: true }))
+  })),
 }));

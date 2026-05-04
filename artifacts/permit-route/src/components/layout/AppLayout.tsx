@@ -1,22 +1,28 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { 
-  LayoutDashboard, 
-  Map, 
-  FileText, 
-  Truck, 
-  Building2, 
-  Cpu, 
-  Settings, 
-  Menu, 
-  X, 
-  PlusCircle, 
-  Files, 
-  Route, 
-  ShieldAlert 
+import {
+  LayoutDashboard,
+  Map,
+  FileText,
+  Truck,
+  Building2,
+  Cpu,
+  Settings,
+  Menu,
+  PlusCircle,
+  Files,
+  Route,
+  ShieldAlert,
+  Bell,
+  AlertTriangle,
+  AlertCircle,
+  CheckCircle2,
+  Info,
+  CheckCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { useStore } from "@/data/fakeData";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -36,6 +42,135 @@ const navItems = [
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
+function NotificationIcon({ type }: { type: string }) {
+  if (type === "error") return <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />;
+  if (type === "warning") return <AlertTriangle className="w-4 h-4 text-yellow-500 shrink-0 mt-0.5" />;
+  if (type === "success") return <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />;
+  return <Info className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />;
+}
+
+function NotificationBell() {
+  const [open, setOpen] = useState(false);
+  const [, setLocation] = useLocation();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  const notifications = useStore((s) => s.notifications);
+  const markNotificationRead = useStore((s) => s.markNotificationRead);
+  const markAllNotificationsRead = useStore((s) => s.markAllNotificationsRead);
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+  const hasUnread = unreadCount > 0;
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (
+        panelRef.current && !panelRef.current.contains(e.target as Node) &&
+        buttonRef.current && !buttonRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+    if (open) document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [open]);
+
+  function handleNotificationClick(id: string, link?: string) {
+    markNotificationRead(id);
+    if (link) setLocation(link);
+    setOpen(false);
+  }
+
+  return (
+    <div className="relative">
+      <button
+        ref={buttonRef}
+        onClick={() => setOpen((v) => !v)}
+        className="relative p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors focus:outline-none"
+      >
+        <Bell className="w-5 h-5" />
+        {hasUnread && (
+          <>
+            <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white leading-none z-10">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+            <span className="absolute top-1 right-1 h-4 w-4 rounded-full bg-red-500 animate-ping opacity-60" />
+          </>
+        )}
+      </button>
+
+      {open && (
+        <div
+          ref={panelRef}
+          className="absolute left-full top-0 ml-3 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden"
+          style={{ minWidth: "20rem" }}
+        >
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
+            <span className="text-sm font-semibold text-slate-800">
+              Notifications
+              {hasUnread && (
+                <span className="ml-2 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">
+                  {unreadCount} new
+                </span>
+              )}
+            </span>
+            {hasUnread && (
+              <button
+                onClick={markAllNotificationsRead}
+                className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 transition-colors"
+              >
+                <CheckCheck className="w-3.5 h-3.5" /> Mark all read
+              </button>
+            )}
+          </div>
+
+          <div className="max-h-80 overflow-y-auto divide-y divide-slate-50">
+            {notifications.length === 0 && (
+              <div className="py-10 text-center text-sm text-slate-400">
+                No notifications
+              </div>
+            )}
+            {notifications.map((n) => (
+              <button
+                key={n.id}
+                onClick={() => handleNotificationClick(n.id, n.link)}
+                className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors hover:bg-slate-50 ${
+                  !n.read ? "bg-blue-50/60" : "bg-white"
+                }`}
+              >
+                <NotificationIcon type={n.type} />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className={`text-sm font-semibold truncate ${!n.read ? "text-slate-900" : "text-slate-600"}`}>
+                      {n.title}
+                    </p>
+                    {!n.read && (
+                      <span className="shrink-0 w-2 h-2 rounded-full bg-blue-500" />
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{n.message}</p>
+                  <p className="text-[10px] text-slate-400 mt-1 font-mono">{n.timestamp}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {notifications.length > 0 && (
+            <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50 text-center">
+              <button
+                onClick={() => { setLocation("/rpa-jobs"); setOpen(false); }}
+                className="text-xs text-primary font-medium hover:underline"
+              >
+                View all RPA jobs →
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AppLayout({ children }: AppLayoutProps) {
   const [location] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -43,29 +178,35 @@ export function AppLayout({ children }: AppLayoutProps) {
   const NavLinks = ({ onClick }: { onClick?: () => void }) => (
     <nav className="space-y-1 mt-4 flex-1">
       {navItems.map((item) => {
-        const isActive = location === item.href || (item.href !== "/dashboard" && location.startsWith(item.href) && item.href !== "/trips/new" && item.href !== "/trips");
-        const exactActive = location === item.href;
-        
-        // Special case for trips list vs trip detail vs new trip
-        const isActuallyActive = item.href === "/trips" 
-          ? location === "/trips" || (location.startsWith("/trips/") && location !== "/trips/new") 
-          : item.href === "/trips/new"
-          ? location === "/trips/new"
-          : isActive;
+        const isActive =
+          location === item.href ||
+          (item.href !== "/dashboard" &&
+            location.startsWith(item.href) &&
+            item.href !== "/trips/new" &&
+            item.href !== "/trips");
+
+        const isActuallyActive =
+          item.href === "/trips"
+            ? location === "/trips" || (location.startsWith("/trips/") && location !== "/trips/new")
+            : item.href === "/trips/new"
+            ? location === "/trips/new"
+            : isActive;
 
         return (
           <Link
             key={item.href}
             href={item.href}
             onClick={onClick}
-            data-testid={`nav-link-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
+            data-testid={`nav-link-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
             className={`flex items-center px-4 py-2.5 text-sm font-medium transition-colors ${
               isActuallyActive
                 ? "bg-primary/10 text-primary border-r-2 border-primary"
                 : "text-slate-300 hover:bg-slate-800 hover:text-white"
             }`}
           >
-            <item.icon className={`mr-3 h-5 w-5 ${isActuallyActive ? "text-primary" : "text-slate-400"}`} />
+            <item.icon
+              className={`mr-3 h-5 w-5 ${isActuallyActive ? "text-primary" : "text-slate-400"}`}
+            />
             {item.label}
           </Link>
         );
@@ -77,13 +218,14 @@ export function AppLayout({ children }: AppLayoutProps) {
     <div className="min-h-screen flex bg-slate-50">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-64 bg-slate-900 border-r border-slate-800">
-        <div className="h-16 flex items-center px-6 border-b border-slate-800">
+        <div className="h-16 flex items-center justify-between px-5 border-b border-slate-800">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 bg-primary rounded flex items-center justify-center">
               <Map className="w-5 h-5 text-white" />
             </div>
             <span className="text-white font-bold tracking-tight text-lg">PermitRoute AI</span>
           </div>
+          <NotificationBell />
         </div>
         <div className="flex-1 overflow-y-auto py-4">
           <NavLinks />
@@ -105,33 +247,33 @@ export function AppLayout({ children }: AppLayoutProps) {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <header className="md:hidden h-16 flex items-center justify-between px-4 bg-slate-900 border-b border-slate-800">
           <div className="flex items-center gap-2">
-             <div className="w-8 h-8 bg-primary rounded flex items-center justify-center">
+            <div className="w-8 h-8 bg-primary rounded flex items-center justify-center">
               <Map className="w-5 h-5 text-white" />
             </div>
             <span className="text-white font-bold tracking-tight">PermitRoute AI</span>
           </div>
-          
-          <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="text-slate-300 hover:text-white">
-                <Menu className="h-6 w-6" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-64 bg-slate-900 border-r-slate-800 p-0">
-              <div className="h-16 flex items-center px-6 border-b border-slate-800">
-                <span className="text-white font-bold tracking-tight text-lg">PermitRoute AI</span>
-              </div>
-              <div className="overflow-y-auto">
-                <NavLinks onClick={() => setIsMobileMenuOpen(false)} />
-              </div>
-            </SheetContent>
-          </Sheet>
+          <div className="flex items-center gap-1">
+            <NotificationBell />
+            <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="text-slate-300 hover:text-white">
+                  <Menu className="h-6 w-6" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-64 bg-slate-900 border-r-slate-800 p-0">
+                <div className="h-16 flex items-center px-6 border-b border-slate-800">
+                  <span className="text-white font-bold tracking-tight text-lg">PermitRoute AI</span>
+                </div>
+                <div className="overflow-y-auto">
+                  <NavLinks onClick={() => setIsMobileMenuOpen(false)} />
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 md:p-8">
-          <div className="mx-auto max-w-7xl">
-            {children}
-          </div>
+          <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>
     </div>

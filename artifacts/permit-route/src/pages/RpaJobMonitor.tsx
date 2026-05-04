@@ -386,6 +386,7 @@ export default function RpaJobMonitor() {
   const { toast } = useToast();
   const jobs = useStore((state) => state.rpaJobs);
   const updateRpaJobStatus = useStore((state) => state.updateRpaJobStatus);
+  const addNotification = useStore((state) => state.addNotification);
 
   const jobId = params.id || "RPA-2044";
   const job = jobs.find(j => j.id === jobId) || jobs[0];
@@ -394,6 +395,27 @@ export default function RpaJobMonitor() {
   const [approved, setApproved] = useState(false);
   const [isDone, setIsDone] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const notifiedRef = useRef(false);
+
+  useEffect(() => {
+    if (simStep === WAIT_STEP && !approved && !notifiedRef.current) {
+      notifiedRef.current = true;
+      addNotification({
+        id: `notif-wait-${job.id}-${Date.now()}`,
+        title: "RPA Bot Needs Approval",
+        message: `${job.id} has filled the ${job.state} state portal form and is waiting for your approval before submitting.`,
+        type: "warning",
+        link: `/rpa-jobs/${job.id}`,
+        read: false,
+        timestamp: new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true }),
+      });
+      toast({
+        title: "Action Required — RPA Bot Waiting",
+        description: `${job.id} needs your approval to submit the ${job.state} permit form.`,
+        duration: 6000,
+      });
+    }
+  }, [simStep, approved]);
 
   useEffect(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
