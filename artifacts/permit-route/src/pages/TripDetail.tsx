@@ -140,8 +140,12 @@ export default function TripDetail() {
                 <div className="pt-2">
                   <span className="text-sm font-medium text-slate-500 block mb-1">System Reason</span>
                   <p className="text-sm text-slate-700 bg-orange-50 p-3 rounded-md border border-orange-100">
-                    Permit CA-ANN-44192 expects trailer STEP-48, but trip requested RGN-55. New California filing is required via RPA.
+                    Annual permit CA-ANN-44192 covers trailer STEP-48, but this trip uses RGN-55. The RPA bot has been automatically dispatched to file a single-trip OS/OW permit with the California state portal on your behalf.
                   </p>
+                </div>
+                <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-md px-3 py-2 mt-1">
+                  <Cpu className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span className="text-xs text-blue-700 font-medium">RPA Bot dispatched — <button className="underline hover:text-blue-900" onClick={() => {}}>View job RPA-2044</button></span>
                 </div>
               </CardContent>
             </Card>
