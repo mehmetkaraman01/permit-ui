@@ -1,0 +1,631 @@
+Use this updated prompt in **Lovable** or **Replit Agent**:
+
+```text
+You are a senior product designer, frontend engineer, and SaaS product architect.
+
+Generate a polished, responsive, clickable frontend prototype for a truck permit automation platform called “PermitRoute AI”.
+
+This is a frontend demo only. Use fake data only. Do not connect to real Texas or California state portals. Do not use real credentials. Do not build a real backend unless the tool requires simple mock storage.
+
+The goal is to show my business partner how the product will look and how the workflow behaves.
+
+Use:
+- React
+- TypeScript if available
+- Tailwind CSS or modern CSS
+- Fake in-memory data
+- Responsive desktop/tablet/mobile layout
+- Clickable sidebar navigation
+- Modals, tabs, cards, tables, badges, steppers, progress timelines
+- Professional logistics SaaS design
+
+Product name:
+PermitRoute AI
+
+Tagline:
+Automated Oversize & Overweight Permit Filing
+
+Core Product Summary:
+PermitRoute AI helps trucking companies manage oversize/overweight permit trips. A carrier creates a trip/journey, adds company, truck, trailer, load, dimensions, axle, origin/destination, and route-state details. The system checks whether the exact same truck and exact same trailer already have an active annual permit for Texas or California. If yes, the system marks that state as covered and does not create a new filing. If no, the system creates an RPA filing job. The RPA bot logs into the state permit portal, fills the form, pauses for admin review, submits after approval, captures confirmation numbers, tracks state status, and downloads approved permit PDFs.
+
+Very Important Product Rules:
+1. The main customer-facing object is a Trip/Journey.
+2. Dashboard must show one row per trip, not one row per state filing.
+3. Each trip row must show nested state statuses.
+4. Annual permit applies only when the same truck and same trailer match the trip.
+5. If truck is same but trailer is different, new permit filing is required.
+6. If trailer is same but truck is different, new permit filing is required.
+7. If both truck and trailer match, then check state, expiration date, permit type, dimensions, weight, and route limits.
+8. If annual permit covers the trip, do not create RPA job for that state.
+9. If annual permit does not cover the trip, create RPA job for that state.
+10. Texas and California are the MVP states.
+11. RPA is assisted first: bot fills forms but pauses before final submit.
+12. Admin must approve before final RPA submission.
+13. Show fake RPA progress, fake screenshots, fake confirmation numbers, fake PDFs, and fake AI route analysis.
+14. Include at least 10 fake examples for each major data category.
+
+Main Navigation:
+Create a left sidebar on desktop and hamburger/top navigation on mobile with these pages:
+
+- Dashboard
+- New Trip
+- Trips
+- Annual Permits
+- Equipment
+- Company Profile
+- RPA Jobs
+- Documents
+- AI Route Analysis
+- Admin Dashboard
+- Settings
+
+Visual Style:
+- Modern SaaS dashboard
+- Dark navy/slate sidebar
+- Light gray content background
+- White cards
+- Rounded corners
+- Soft shadows
+- Blue/green accent colors
+- Purple for annual permit coverage
+- Yellow/orange for review/warnings
+- Red for failed/rejected
+- Green for approved/completed
+- Clear status badges
+- Responsive tables that become cards on mobile
+
+--------------------------------------------------
+SCREEN 1: LOGIN / WELCOME
+--------------------------------------------------
+
+Create a professional login/welcome page.
+
+Include:
+- PermitRoute AI logo text
+- Tagline: Automated Oversize & Overweight Permit Filing
+- Email/password fields
+- Login button
+- Role selector:
+  - Carrier User
+  - Permit Admin
+  - System Admin
+- Demo button: Enter Demo
+- Simple product flow:
+  Submit Trip → Check Annual Permits → RPA Files State Permits → Track Status → Download PDFs
+
+--------------------------------------------------
+SCREEN 2: CARRIER DASHBOARD — TRIP-BASED
+--------------------------------------------------
+
+This is the main screen.
+
+Show KPI cards:
+- Total Trips: 42
+- Draft Trips: 5
+- Filing In Progress: 7
+- Partially Filed: 4
+- Waiting Admin Review: 3
+- Covered by Annual Permit: 11
+- Approved Trips: 18
+- Need More Info: 2
+- Completed Trips: 15
+- Failed RPA Jobs: 1
+
+Main table must show one row per trip.
+
+Columns:
+- Trip #
+- Route
+- Truck
+- Trailer
+- States
+- Overall Status
+- State Statuses
+- Start Date
+- Last Updated
+- Action
+
+Each state status should be a badge.
+
+Use these 10 fake trip examples:
+
+1. TRIP-1001 | Houston, TX → Fresno, CA | T-104 | RGN-55 | TX, CA | Partially Filed | TX: Covered by Annual Permit, CA: Waiting Admin Review | May 10, 2026
+2. TRIP-1002 | Dallas, TX → Austin, TX | T-205 | STEP-48 | TX | Approved | TX: Approved | May 11, 2026
+3. TRIP-1003 | Los Angeles, CA → San Diego, CA | T-104 | RGN-55 | CA | Filing In Progress | CA: RPA Running | May 12, 2026
+4. TRIP-1004 | San Antonio, TX → Sacramento, CA | T-301 | FLAT-53 | TX, CA | Submitted to State | TX: Submitted, CA: Submitted | May 13, 2026
+5. TRIP-1005 | El Paso, TX → Bakersfield, CA | T-104 | STEP-48 | TX, CA | New Filing Required | TX: Trailer Mismatch — New Filing Required, CA: Need More Info | May 14, 2026
+6. TRIP-1006 | Fort Worth, TX → Laredo, TX | T-502 | STEP-48 | TX | Covered | TX: Covered by Annual Permit | May 15, 2026
+7. TRIP-1007 | Oakland, CA → Phoenix, AZ | T-205 | RGN-55 | CA | New Filing Required | CA: Tractor Mismatch — New Filing Required | May 16, 2026
+8. TRIP-1008 | Fresno, CA → Dallas, TX | T-104 | LOW-48 | CA, TX | Failed Action Needed | CA: Failed, TX: Equipment Combination Mismatch | May 17, 2026
+9. TRIP-1009 | Corpus Christi, TX → Los Angeles, CA | T-700 | RGN-55 | TX, CA | Draft | TX: Not Started, CA: Not Started | May 18, 2026
+10. TRIP-1010 | San Jose, CA → Sacramento, CA | T-301 | STEP-53 | CA | Completed | CA: Approved PDF Ready | May 19, 2026
+
+Dashboard interactions:
+- New Trip button opens New Trip Wizard.
+- View opens Trip Detail.
+- Trip row expands to show state filing details.
+- Filter by status.
+- Search by Trip #, route, truck, trailer, or state.
+- Mobile layout should show each trip as a stacked card.
+
+--------------------------------------------------
+SCREEN 3: TRIP LIST SCREEN
+--------------------------------------------------
+
+Create a Trips page.
+
+Features:
+- Search
+- Filters:
+  - status
+  - state
+  - truck
+  - trailer
+  - annual permit coverage
+  - start date
+- Sort by last updated / start date
+- Fake Export CSV button
+- New Trip button
+- Show the same 10 trips from dashboard
+
+--------------------------------------------------
+SCREEN 4: NEW TRIP WIZARD
+--------------------------------------------------
+
+Create a 9-step wizard:
+
+1. Trip Info
+2. Origin & Destination
+3. Equipment
+4. Load Details
+5. Dimensions
+6. Axles
+7. States & Route
+8. Permit Coverage Check
+9. Review & Submit
+
+The wizard must be clickable with Next and Back buttons.
+
+Step 1 — Trip Info:
+Use fake data:
+- Trip Name: Houston to Fresno Excavator Move
+- Applicant Company: Lone Star Heavy Haul LLC
+- Contact: Michael Carter
+- Email: permits@lonestarheavyhaul.com
+- Phone: 214-555-0198
+- Permit Start Date: May 10, 2026
+- Permit Type: Oversize + Overweight
+- Load/Pro #: LOAD-88291
+
+Step 2 — Origin & Destination:
+Use fake data:
+- Origin: 1100 Port Terminal Rd, Houston, TX 77029
+- Destination: 4800 Industrial Way, Fresno, CA 93725
+
+Step 3 — Equipment:
+Allow user to pick tractor and trailer from dropdown/cards.
+
+Selected fake equipment:
+- Tractor: T-104, 2022 Peterbilt 389
+- Trailer: RGN-55, 2020 Fontaine RGN
+
+Show annual permit quick indicator:
+“This tractor + trailer combination has an active TX annual permit.”
+
+Step 4 — Load Details:
+Use fake data:
+- Load: Komatsu Excavator PC490
+- Pieces: 1
+- Trailer Type: RGN / Lowboy
+- Machinery Make: Komatsu
+- Model: PC490LC
+- Serial: KMTC490XJH129882
+- Loading Method: Single Item
+
+Step 5 — Dimensions:
+Use fake data:
+- Load Weight: 108,000 lbs
+- Total Weight: 156,000 lbs
+- Load Height: 11 ft 4 in
+- Total Height: 14 ft 2 in
+- Load Width: 12 ft 6 in
+- Total Width: 12 ft 6 in
+- Load Length: 38 ft 0 in
+- Total Length: 89 ft 0 in
+- Front Overhang: 0 ft 0 in
+- Rear Overhang: 4 ft 6 in
+
+Step 6 — Axles:
+Show axle table:
+1. 12,000 lbs | 12 ft 4 in
+2. 17,000 lbs | 4 ft 6 in
+3. 17,000 lbs | 30 ft 0 in
+4. 20,000 lbs | 4 ft 2 in
+5. 20,000 lbs | 4 ft 2 in
+6. 20,000 lbs | 4 ft 2 in
+7. 20,000 lbs | 0 ft 0 in
+
+Step 7 — States & Route:
+Show:
+- TX | May 10, 2026 | I-10 W to El Paso
+- CA | May 12, 2026 | I-10 W, CA-99 N to Fresno
+
+Step 8 — Permit Coverage Check:
+This is critical. Show exact truck + trailer matching.
+
+Table columns:
+- State
+- Annual Permit
+- Truck Match
+- Trailer Match
+- Coverage
+- Action
+
+Rows:
+1. TX | TX-ANN-88421 | Yes — T-104 | Yes — RGN-55 | Covered | No new filing
+2. CA | CA-ANN-44192 | Yes — T-104 | No — annual permit expects STEP-48, selected RGN-55 | Trailer Mismatch | Create RPA filing
+
+Show messages:
+- “Texas is covered because the exact truck T-104 and exact trailer RGN-55 match annual permit TX-ANN-88421.”
+- “California annual permit was found, but the trailer does not match. A new California filing is required.”
+- “No duplicate Texas filing will be created.”
+- “California RPA filing job will be created after submission.”
+
+Step 9 — Review & Submit:
+Show summary cards:
+- Trip summary
+- Equipment
+- Load
+- Dimensions
+- Axles
+- Route states
+- Annual permit coverage
+- State filings to create
+
+Summary:
+- TX: Covered by Annual Permit — no RPA job
+- CA: Trailer Mismatch — create RPA job
+
+Submit button:
+Submit Trip
+
+After fake submit, show toast/modal:
+“Trip submitted. TX is covered by annual permit. CA RPA filing job has been created.”
+
+--------------------------------------------------
+SCREEN 5: TRIP DETAIL PAGE
+--------------------------------------------------
+
+Use TRIP-1001.
+
+Header:
+- TRIP-1001
+- Houston, TX → Fresno, CA
+- Overall Status: Partially Filed
+- Truck: T-104
+- Trailer: RGN-55
+- Start Date: May 10, 2026
+- TX: Covered by Annual Permit
+- CA: Waiting Admin Review
+
+Tabs:
+- Overview
+- Permit Coverage
+- State Filings
+- Equipment
+- Load & Axles
+- Documents
+- Timeline
+- AI Route
+
+Permit Coverage tab:
+Show exact equipment matching:
+
+1. TX:
+- Annual Permit: TX-ANN-88421
+- Truck Match: Yes — T-104
+- Trailer Match: Yes — RGN-55
+- Coverage: Covered
+- Reason: Active permit covers selected truck/trailer, dimensions, and weight
+
+2. CA:
+- Annual Permit: CA-ANN-44192
+- Truck Match: Yes — T-104
+- Trailer Match: No — annual permit expects STEP-48, selected RGN-55
+- Coverage: Trailer Mismatch
+- Reason: New California filing required
+
+State Filings tab:
+- TX | Filing Required: No | Method: Annual Permit | Status: Covered | Confirmation: TX-ANN-88421
+- CA | Filing Required: Yes | Method: RPA | Status: Waiting Admin Review | RPA Job: RPA-2044
+
+Timeline:
+- Trip created
+- Coverage check completed
+- TX annual permit exact truck/trailer match found
+- TX filing skipped
+- CA annual permit trailer mismatch detected
+- CA state filing created
+- CA RPA job queued
+- CA portal login successful
+- CA form filled
+- CA waiting for admin review
+
+--------------------------------------------------
+SCREEN 6: ANNUAL PERMITS PAGE
+--------------------------------------------------
+
+Purpose:
+Manage existing annual permits.
+
+Important:
+Annual permits are equipment-combination based. Show truck and trailer prominently.
+
+Columns:
+- Permit #
+- Company
+- Truck
+- Trailer
+- State
+- Type
+- Valid From
+- Valid Until
+- Coverage Limits
+- Status
+- Action
+
+Use at least 10 fake annual permit examples:
+
+1. TX-ANN-88421 | Lone Star Heavy Haul | T-104 | RGN-55 | TX | Oversize + Overweight | Jan 1, 2026 | Dec 31, 2026 | 160k lbs, 14'6 height, 13' width | Active
+2. CA-ANN-44192 | Lone Star Heavy Haul | T-104 | STEP-48 | CA | Overweight | Jan 1, 2026 | Dec 31, 2026 | 120k lbs, 12' width | Active
+3. TX-ANN-55710 | Blue Ridge Transport | T-301 | FLAT-53 | TX | Oversize | Feb 1, 2026 | Jan 31, 2027 | 14' height, 12' width | Active
+4. CA-ANN-77318 | West Coast Heavy | T-401 | RGN-60 | CA | Oversize | Mar 1, 2026 | Feb 28, 2027 | 14' height, 13' width | Active
+5. TX-ANN-12290 | Titan Hauling | T-502 | STEP-48 | TX | Overweight | Jan 15, 2026 | Jan 14, 2027 | 150k lbs | Active
+6. CA-ANN-88901 | Pacific Crane Movers | T-700 | LOW-48 | CA | Oversize + Overweight | Apr 1, 2026 | Mar 31, 2027 | 160k lbs, 14'6 height | Active
+7. TX-ANN-44328 | Lone Star Heavy Haul | T-205 | STEP-48 | TX | Oversize | Jan 1, 2025 | Dec 31, 2025 | 12' width | Expired
+8. CA-ANN-66182 | Golden State Freight | T-811 | RGN-55 | CA | Oversize | Jan 1, 2026 | Jun 30, 2026 | 13' width | Expiring Soon
+9. TX-ANN-90218 | Gulf Coast Haulers | T-909 | FLAT-53 | TX | Overweight | May 1, 2026 | Apr 30, 2027 | 155k lbs | Active
+10. CA-ANN-11873 | Sierra Oversize | T-100 | RGN-60 | CA | Oversize | Jan 1, 2026 | Dec 31, 2026 | Route restricted | Needs Review
+
+Include:
+- Add Annual Permit button
+- Upload PDF button
+- View details modal
+- Status badges
+- Expiring soon alert
+- Equipment combination warning:
+  “Annual permits apply only to the listed truck + trailer combination.”
+
+--------------------------------------------------
+SCREEN 7: EQUIPMENT MANAGEMENT PAGE
+--------------------------------------------------
+
+Use tabs:
+- Tractors
+- Trailers
+
+Create at least 10 fake tractors:
+1. T-104 | 2022 Peterbilt 389 | TX plate KJ9218 | VIN 1XPXD49X1ND784221 | Active
+2. T-205 | 2021 Freightliner Cascadia | CA plate 8TRK452 | VIN 3AKJHHDR1MSMX7742 | Active
+3. T-301 | 2020 Kenworth W900 | TX plate TX8842 | VIN 1XKWD49X5LJ998102 | Active
+4. T-401 | 2023 Peterbilt 579 | CA plate CA7721 | VIN 1XPBD49X6PD441882 | Active
+5. T-502 | 2019 Volvo VNL | TX plate TX5521 | VIN 4V4NC9EH2KN219003 | Maintenance
+6. T-700 | 2022 Mack Anthem | CA plate CA3309 | VIN 1M1AN4GY6NM012883 | Active
+7. T-811 | 2020 International LT | CA plate CA8841 | VIN 3HSDZAPR7LN448291 | Active
+8. T-909 | 2021 Western Star 4900 | TX plate TX9918 | VIN 5KJJAED13MP884110 | Active
+9. T-100 | 2018 Kenworth T880 | CA plate CA1102 | VIN 1NKZL40X8JJ112734 | Needs Inspection
+10. T-612 | 2024 Freightliner 122SD | TX plate TX7344 | VIN 1FVHG3DV8RH883991 | Active
+
+Create at least 10 fake trailers:
+1. RGN-55 | 2020 Fontaine RGN | 55 ft | TX plate 77B-4412 | Lowboy/RGN | Active
+2. STEP-48 | 2021 Dorsey Step Deck | 48 ft | CA plate 44T-9912 | Step Deck | Active
+3. FLAT-53 | 2019 Utility Flatbed | 53 ft | TX plate 11F-8831 | Flatbed | Active
+4. RGN-60 | 2022 Trail King RGN | 60 ft | CA plate 91R-7812 | RGN | Active
+5. LOW-48 | 2020 XL Specialized Lowboy | 48 ft | TX plate 19L-6611 | Lowboy | Active
+6. EXT-60 | 2021 Faymonville Extendable | 60 ft | CA plate 28E-8842 | Extendable | Active
+7. STEP-53 | 2018 Great Dane Step Deck | 53 ft | TX plate 31S-9001 | Step Deck | Maintenance
+8. RGN-50 | 2019 Talbert RGN | 50 ft | CA plate 41R-7732 | RGN | Active
+9. FLAT-48 | 2023 Reitnouer Flatbed | 48 ft | TX plate 91F-5510 | Flatbed | Active
+10. LOW-60 | 2022 Aspen Lowboy | 60 ft | CA plate 77L-3321 | Lowboy | Needs Inspection
+
+--------------------------------------------------
+SCREEN 8: COMPANY PROFILE PAGE
+--------------------------------------------------
+
+Use fake company:
+- Lone Star Heavy Haul LLC
+- 2200 Industrial Blvd, Dallas, TX 75207
+- Phone: 214-555-0198
+- Email: permits@lonestarheavyhaul.com
+- USDOT: 3489217
+- FEID: 82-4567890
+- MC: MC-774455
+- Texas ID: TX-998271
+- California ID: CA-445812
+
+Insurance:
+- Great Plains Commercial Insurance
+- Policy: GP-889214-OS
+- Expiration: Dec 31, 2026
+
+Show form/card layout with Edit and Save buttons.
+
+--------------------------------------------------
+SCREEN 9: RPA JOBS PAGE
+--------------------------------------------------
+
+Create at least 10 fake RPA job examples:
+
+1. RPA-2044 | CA | TRIP-1001 | CaliforniaPortalAdapter | Waiting Admin Review | Current Step: Review Screen Captured
+2. RPA-2045 | TX | TRIP-1011 | TexasPortalAdapter | Waiting MFA | Current Step: Login
+3. RPA-2046 | CA | TRIP-1008 | CaliforniaPortalAdapter | Failed | Current Step: Portal Timeout
+4. RPA-2047 | TX | TRIP-1004 | TexasPortalAdapter | Submitted | Current Step: Confirmation Captured
+5. RPA-2048 | CA | TRIP-1004 | CaliforniaPortalAdapter | Submitted | Current Step: State Reviewing
+6. RPA-2049 | CA | TRIP-1003 | CaliforniaPortalAdapter | Running | Current Step: Filling Load Info
+7. RPA-2050 | TX | TRIP-1005 | TexasPortalAdapter | Queued | Current Step: Waiting Worker
+8. RPA-2051 | CA | TRIP-1007 | CaliforniaPortalAdapter | Waiting Admin Review | Current Step: Form Filled
+9. RPA-2052 | TX | TRIP-1012 | TexasPortalAdapter | Completed | Current Step: PDF Downloaded
+10. RPA-2053 | CA | TRIP-1013 | CaliforniaPortalAdapter | Cancelled | Current Step: Cancelled by Admin
+
+Columns:
+- Job #
+- State
+- Trip #
+- Adapter
+- Status
+- Current Step
+- Last Updated
+- Action
+
+--------------------------------------------------
+SCREEN 10: RPA JOB MONITOR PAGE
+--------------------------------------------------
+
+Use fake job:
+RPA-2044 — CaliforniaPortalAdapter — TRIP-1001
+
+Show progress stepper:
+- Queued — complete
+- Logging In — complete
+- MFA — skipped
+- Navigating to Permit Form — complete
+- Filling Company Info — complete
+- Filling Equipment Info — complete
+- Filling Load Info — complete
+- Filling Route Info — complete
+- Uploading Documents — complete
+- Review Screen Captured — complete
+- Waiting for Admin Approval — current
+- Submitting — pending
+- Confirmation Captured — pending
+- Completed — pending
+
+Show:
+- Current screenshot placeholder: “California Portal Review Screen Preview”
+- Step log table
+- Buttons:
+  - Approve Submit
+  - Retry
+  - Cancel
+  - Take Over Manually
+
+--------------------------------------------------
+SCREEN 11: ADMIN DASHBOARD
+--------------------------------------------------
+
+Show KPI cards:
+- New Trips: 8
+- Coverage Review Needed: 3
+- Waiting RPA Approval: 2
+- Waiting MFA: 1
+- Failed RPA Jobs: 1
+- Submitted to State: 12
+- Approved Today: 4
+- Annual Permits Expiring Soon: 2
+
+Coverage Review Queue:
+1. TRIP-1005 | TX | Trailer mismatch | Annual Permit TX-ANN-88421 | Review
+2. TRIP-1007 | CA | Tractor mismatch | Annual Permit CA-ANN-44192 | Review
+3. TRIP-1014 | TX | Exceeds width limit | Annual Permit TX-ANN-55710 | Review
+4. TRIP-1015 | CA | Permit expired | Annual Permit CA-ANN-66182 | Review
+5. TRIP-1016 | TX | Needs route restriction review | Annual Permit TX-ANN-90218 | Review
+6. TRIP-1017 | CA | Equipment combination mismatch | No exact match | Review
+7. TRIP-1018 | TX | Wrong permit type | Annual Permit TX-ANN-12290 | Review
+8. TRIP-1019 | CA | Annual permit expiring soon | CA-ANN-11873 | Review
+9. TRIP-1020 | TX | Admin override requested | TX-ANN-88421 | Review
+10. TRIP-1021 | CA | No annual permit found | — | Review
+
+--------------------------------------------------
+SCREEN 12: DOCUMENTS PAGE
+--------------------------------------------------
+
+Create document cards/table with at least 10 fake documents:
+1. texas-annual-permit-TX-ANN-88421.pdf
+2. california-review-screen-RPA-2044.png
+3. request-summary-TRIP-1001.pdf
+4. insurance-certificate-lonestar.pdf
+5. load-photo-komatsu-pc490.jpg
+6. texas-confirmation-TXP-2026-445912.pdf
+7. california-approved-permit-TRIP-1010.pdf
+8. axle-configuration-TRIP-1001.pdf
+9. route-notes-houston-fresno.pdf
+10. rpa-trace-california-RPA-2044.zip
+
+--------------------------------------------------
+SCREEN 13: AI ROUTE ANALYSIS PREVIEW
+--------------------------------------------------
+
+Future feature preview.
+
+Show at least 10 fake AI route analysis examples:
+1. TRIP-1001 | Houston → Fresno | Confidence 87% | Human Review Required
+2. TRIP-1002 | Dallas → Austin | Confidence 94% | Ready
+3. TRIP-1003 | Los Angeles → San Diego | Confidence 91% | Ready
+4. TRIP-1004 | San Antonio → Sacramento | Confidence 82% | Human Review Required
+5. TRIP-1005 | El Paso → Bakersfield | Confidence 76% | Needs Review
+6. TRIP-1006 | Fort Worth → Laredo | Confidence 96% | Ready
+7. TRIP-1007 | Oakland → Phoenix | Confidence 84% | Human Review Required
+8. TRIP-1008 | Fresno → Dallas | Confidence 68% | Failed / Needs Better PDF
+9. TRIP-1009 | Corpus Christi → Los Angeles | Not Started
+10. TRIP-1010 | San Jose → Sacramento | Confidence 93% | Published
+
+Show extracted restrictions for selected trip:
+- Daylight travel only
+- No travel on state holidays
+- Escort required when width exceeds 12 ft
+- Verify bridge clearance before departure
+- Carry printed permit in vehicle
+
+Show fake map panel:
+- Origin marker
+- Destination marker
+- Route line
+- Warning markers
+
+--------------------------------------------------
+SCREEN 14: SETTINGS PAGE
+--------------------------------------------------
+
+Sections:
+- Users & Roles
+- Texas Portal Credentials
+- California Portal Credentials
+- Email Settings
+- OpenAI API Settings
+- Google Maps API Settings
+- Annual Permit Rules
+- RPA Settings
+
+Credential UI:
+- Passwords masked
+- Last verified timestamp
+- Test Login button
+- Connection status badge
+- No real credentials
+
+--------------------------------------------------
+INTERACTIVITY REQUIREMENTS
+--------------------------------------------------
+
+Make these interactions work with fake state:
+- Sidebar navigation
+- Dashboard row expand/collapse
+- View Trip opens Trip Detail
+- New Trip opens wizard
+- Wizard Next/Back
+- Permit Coverage Check displays exact truck/trailer match logic
+- Submit Trip shows success modal
+- RPA Approve Submit changes fake status from Waiting Admin Review to Submitted
+- Tabs work on Trip Detail
+- Annual Permit detail modal opens
+- Filters/search visually work if possible
+
+--------------------------------------------------
+FINAL REQUIREMENT
+--------------------------------------------------
+
+Generate a complete, polished, investor/demo-ready frontend prototype. Make the UI visually impressive, clear, responsive, and easy to present to a business partner.
+
+The most important demo message:
+“One trip appears as one dashboard line. The system checks annual permits by exact truck + trailer combination. If exact equipment is covered, no duplicate state filing is created. If equipment differs, the system creates a new RPA filing job.”
+```
