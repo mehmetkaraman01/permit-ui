@@ -177,11 +177,21 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  function handleSend() {
+  async function handleSend() {
     if (!category || !message.trim()) return;
     setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
+    try {
+      await emailjs.send(
+        import.meta.env.VITE_EMAILJS_SERVICE_ID,
+        import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
+        {
+          category,
+          message,
+          page: location || "/dashboard",
+          timestamp: new Date().toLocaleString(),
+        },
+        import.meta.env.VITE_EMAILJS_PUBLIC_KEY
+      );
       onClose();
       setCategory("");
       setMessage("");
@@ -190,7 +200,16 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
         description: "Feedback sent to edwardrawsone@gmail.com",
         duration: 4000,
       });
-    }, 800);
+    } catch {
+      toast({
+        title: "Failed to send",
+        description: "Could not submit the form. Please try again.",
+        variant: "destructive",
+        duration: 4000,
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const currentPage = location || "/dashboard";
