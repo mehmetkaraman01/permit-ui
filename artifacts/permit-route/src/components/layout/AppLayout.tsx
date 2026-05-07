@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import emailjs from "@emailjs/browser";
+import html2canvas from "html2canvas";
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard,
@@ -176,6 +177,29 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
   const [category, setCategory] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [screenshotUrl, setScreenshotUrl] = useState<string | null>(null);
+  const [screenshotLoading, setScreenshotLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setScreenshotLoading(true);
+    setScreenshotUrl(null);
+    setTimeout(() => {
+      html2canvas(document.body, { scale: 0.5, useCORS: true, logging: false })
+        .then((canvas) => {
+          const resized = document.createElement("canvas");
+          const maxW = 900;
+          const ratio = Math.min(1, maxW / canvas.width);
+          resized.width = canvas.width * ratio;
+          resized.height = canvas.height * ratio;
+          const ctx = resized.getContext("2d");
+          if (ctx) ctx.drawImage(canvas, 0, 0, resized.width, resized.height);
+          setScreenshotUrl(resized.toDataURL("image/jpeg", 0.6));
+        })
+        .catch(() => setScreenshotUrl(null))
+        .finally(() => setScreenshotLoading(false));
+    }, 100);
+  }, [open]);
 
   async function handleSend() {
     if (!category || !message.trim()) return;
@@ -189,12 +213,14 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
           message,
           page: location || "/dashboard",
           timestamp: new Date().toLocaleString(),
+          screenshot_url: screenshotUrl ?? "No screenshot available",
         },
         import.meta.env.VITE_EMAILJS_PUBLIC_KEY
       );
       onClose();
       setCategory("");
       setMessage("");
+      setScreenshotUrl(null);
       toast({
         title: "Support form submitted",
         description: "Feedback sent to edwardrawsone@gmail.com",
@@ -254,15 +280,32 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
 
           <div className="space-y-2">
             <label className="text-sm font-medium text-slate-700">Screenshot</label>
-            <div className="border-2 border-dashed border-slate-200 rounded-lg p-4 bg-slate-50 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-slate-200 flex items-center justify-center shrink-0">
-                <Camera className="w-5 h-5 text-slate-400" />
+            {screenshotLoading ? (
+              <div className="border-2 border-dashed border-slate-200 rounded-lg p-4 bg-slate-50 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-slate-200 flex items-center justify-center shrink-0 animate-pulse">
+                  <Camera className="w-5 h-5 text-slate-400" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-slate-600">Capturing screenshot…</p>
+                  <p className="text-xs text-slate-400">Please wait</p>
+                </div>
               </div>
-              <div>
-                <p className="text-sm font-medium text-slate-600">Screenshot attached automatically</p>
-                <p className="text-xs text-slate-400">Current view will be captured on submit</p>
+            ) : screenshotUrl ? (
+              <div className="border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
+                <img src={screenshotUrl} alt="Screenshot preview" className="w-full object-cover max-h-40 rounded-lg" />
+                <p className="text-xs text-slate-400 px-3 py-1.5 border-t border-slate-100">Screenshot will be included in the email</p>
               </div>
-            </div>
+            ) : (
+              <div className="border-2 border-dashed border-slate-200 rounded-lg p-4 bg-slate-50 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-slate-200 flex items-center justify-center shrink-0">
+                  <Camera className="w-5 h-5 text-slate-400" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-slate-600">Screenshot attached automatically</p>
+                  <p className="text-xs text-slate-400">Current view will be captured on submit</p>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="bg-slate-50 rounded-lg p-3 space-y-1.5 text-xs text-slate-500 border border-slate-100">
