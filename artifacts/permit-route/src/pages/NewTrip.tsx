@@ -600,12 +600,11 @@ function Step1({ formData, update }: { formData: FormData; update: (p: Partial<F
       </div>
 
       {/* Load Pro ID */}
-      <div className="p-4 bg-slate-900 rounded-xl flex items-center justify-between gap-4">
+      <div className="p-4 bg-slate-900 rounded-xl flex items-center gap-4">
         <div>
           <p className="text-xs text-slate-400 font-medium uppercase tracking-wide mb-0.5">Load Pro ID</p>
           <p className="text-lg font-mono font-bold text-white">{formData.loadProId}</p>
         </div>
-        <span className="text-xs bg-slate-700 text-slate-300 rounded-full px-3 py-1">Auto-generated · Read only</span>
       </div>
 
       <div className="space-y-4">
@@ -622,10 +621,6 @@ function Step1({ formData, update }: { formData: FormData; update: (p: Partial<F
           <div className="space-y-2">
             <label className="text-sm font-medium text-slate-700">Contact Name</label>
             <Input value={formData.contactName} onChange={(e) => update({ contactName: e.target.value })} />
-          </div>
-          <div className="space-y-2 sm:col-span-2">
-            <label className="text-sm font-medium text-slate-700">Permit Start Date</label>
-            <Input type="date" value={formData.permitStartDate} onChange={(e) => update({ permitStartDate: e.target.value })} className="max-w-xs" />
           </div>
         </div>
 
