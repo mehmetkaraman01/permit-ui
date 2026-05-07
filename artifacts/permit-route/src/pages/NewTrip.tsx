@@ -44,6 +44,8 @@ interface FormData {
   isLegalLoad: boolean;
   axleRows: AxleRow[];
   selectedStates: string[];
+  statePermitDates: Record<string, string>;
+  stateRouteInputs: Record<string, string>;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -477,6 +479,11 @@ export default function NewTrip() {
     isLegalLoad: false,
     axleRows: [],
     selectedStates: ["Texas", "California"],
+    statePermitDates: { Texas: "2026-05-10", California: "2026-05-12" },
+    stateRouteInputs: {
+      Texas: "I-10 W from Houston through San Antonio to El Paso",
+      California: "I-10 W into California, connect to CA-99 N toward Fresno",
+    },
   });
 
   const update = (patch: Partial<FormData>) => setFormData((prev) => ({ ...prev, ...patch }));
@@ -1105,9 +1112,25 @@ function Step6() {
 
 function Step7({ formData, update }: { formData: FormData; update: (p: Partial<FormData>) => void }) {
   const toggleState = (state: string, checked: boolean) => {
-    if (checked) update({ selectedStates: [...formData.selectedStates, state] });
-    else update({ selectedStates: formData.selectedStates.filter((s) => s !== state) });
+    if (checked) {
+      update({
+        selectedStates: [...formData.selectedStates, state],
+        statePermitDates: { ...formData.statePermitDates },
+        stateRouteInputs: {
+          ...formData.stateRouteInputs,
+          [state]: formData.stateRouteInputs[state] ?? STATE_META[state]?.route ?? "",
+        },
+      });
+    } else {
+      update({ selectedStates: formData.selectedStates.filter((s) => s !== state) });
+    }
   };
+
+  const setPermitDate = (state: string, val: string) =>
+    update({ statePermitDates: { ...formData.statePermitDates, [state]: val } });
+
+  const setRouteInput = (state: string, val: string) =>
+    update({ stateRouteInputs: { ...formData.stateRouteInputs, [state]: val } });
 
   return (
     <div className="space-y-6 max-w-4xl animate-in fade-in slide-in-from-bottom-4">
@@ -1195,7 +1218,7 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
                 <TableRow>
                   <TableHead className="font-semibold text-slate-900 w-10">Sel.</TableHead>
                   <TableHead className="font-semibold text-slate-900">State</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Date Entered</TableHead>
+                  <TableHead className="font-semibold text-slate-900">Permit Date</TableHead>
                   <TableHead className="font-semibold text-slate-900">Requested Route</TableHead>
                   <TableHead className="font-semibold text-slate-900 w-24">Filing Needed</TableHead>
                   <TableHead className="font-semibold text-slate-900">Notes</TableHead>
@@ -1208,8 +1231,22 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
                     <TableRow key={state}>
                       <TableCell><CheckCircle2 className="w-4 h-4 text-emerald-500" /></TableCell>
                       <TableCell><Badge className="bg-blue-600 text-white">{meta?.abbr ?? state}</Badge></TableCell>
-                      <TableCell className="text-sm text-slate-600">{meta?.dateEntered ?? "TBD"}</TableCell>
-                      <TableCell className="text-sm text-slate-700 max-w-[240px]">{meta?.route ?? "Route TBD"}</TableCell>
+                      <TableCell>
+                        <Input
+                          type="date"
+                          className="h-8 text-sm w-36"
+                          value={formData.statePermitDates[state] ?? ""}
+                          onChange={(e) => setPermitDate(state, e.target.value)}
+                        />
+                      </TableCell>
+                      <TableCell className="max-w-[260px]">
+                        <Input
+                          className="h-8 text-sm"
+                          value={formData.stateRouteInputs[state] ?? meta?.route ?? ""}
+                          onChange={(e) => setRouteInput(state, e.target.value)}
+                          placeholder="Enter requested route…"
+                        />
+                      </TableCell>
                       <TableCell><Badge variant="outline" className="text-orange-700 border-orange-300 text-xs">Yes</Badge></TableCell>
                       <TableCell className="text-xs text-slate-500">RPA filing if no annual permit</TableCell>
                     </TableRow>
