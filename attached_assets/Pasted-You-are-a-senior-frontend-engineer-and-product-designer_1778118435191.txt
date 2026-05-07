@@ -1,0 +1,556 @@
+You are a senior frontend engineer and product designer.
+
+I already have a generated React/Tailwind frontend prototype for “PermitRoute AI”. I added some enhancements manually. Now I want you to update the existing UI without rebuilding everything from scratch.
+
+Important:
+- Preserve the current design style, layout, navigation, fake data, and existing screens.
+- Make the changes below on top of the existing UI.
+- Keep it as a frontend/demo prototype unless an existing backend/mock handler is already present.
+- Use fake data where needed.
+- Make the UI responsive.
+- Do not remove existing important flows unless explicitly requested.
+- Keep the app polished and demo-ready.
+
+Product context:
+PermitRoute AI is a truck permit automation platform. A carrier creates a trip, selects truck/trailer, enters load, axle, dimensions, pickup/delivery route, selects states, checks annual permits, and then RPA filing jobs are created for states that need new permits.
+
+Please implement the following updates.
+
+==================================================
+GLOBAL UPDATE: TOP-RIGHT SUPPORT FORM BUTTON
+==================================================
+
+Add a button on the top-right of the app header/navbar:
+
+Button label:
+“Submit Support Form”
+
+Purpose:
+A tester can report bugs, suggestions, feature requests, or other feedback to the UI developer.
+
+When user clicks the button, open a modal.
+
+Modal fields:
+- Category dropdown:
+  - Bug Report
+  - Suggestion
+  - Feature Request
+  - Other
+- Textarea:
+  - placeholder: “Describe what you found or what you want to improve…”
+- Auto-captured screenshot preview area:
+  - Show a fake screenshot thumbnail or actually capture the current screen if easy.
+  - If real screenshot capture is possible, use html2canvas or browser capture approach.
+  - If not possible, show a placeholder that says “Screenshot attached automatically.”
+- Buttons:
+  - Cancel
+  - Send Feedback
+
+On submit:
+- For this prototype, show a success toast:
+  “Support form submitted to edwardrawsone@gmail.com”
+- If email integration is easy in this Replit app, send to:
+  edwardrawsone@gmail.com
+- If no backend/email service is configured, do not block the UI. Use fake success behavior and clearly structure the code so backend email can be added later.
+
+Support form should include:
+- category
+- message
+- current page/screen
+- timestamp
+- screenshot attachment/placeholder
+
+==================================================
+NEW TRIP PAGE — TRIP INFORMATION TAB
+==================================================
+
+Update the “Trip Information” tab.
+
+1. Permit Types
+
+Current permit type is likely a single select/radio.
+
+Change it to checkboxes because the user can pick more than one.
+
+Permit type checkbox options:
+- Oversized
+- Overweight
+- Overheight
+- Overhang
+
+User should be able to select multiple permit types.
+
+Example:
+[x] Oversized
+[x] Overweight
+[ ] Overheight
+[x] Overhang
+
+Validation:
+- At least one permit type must be selected before continuing.
+
+2. Load Pro ID
+
+Add “Load Pro ID” at the top of the Trip Information tab.
+
+It should be generated automatically and displayed as read-only.
+
+Example:
+Load Pro ID: LOAD-2026-008829
+
+Behavior:
+- Generate automatically when New Trip page opens.
+- Format can be:
+  LOAD-YYYY-###### 
+  Example: LOAD-2026-008829
+- It should appear clearly near the top of the tab, maybe in a highlighted read-only field or small card.
+- User should not manually edit it.
+
+3. Rename Origin/Destination Terms
+
+Across the New Trip wizard:
+- Replace “Origin” with “Pickup”
+- Replace “Destination” with “Delivery”
+
+This applies to:
+- tab labels
+- field labels
+- summary cards
+- review page
+- any route text inside New Trip page
+
+Examples:
+“Pickup Address” instead of “Origin Address”
+“Delivery Address” instead of “Destination Address”
+“Pickup → Delivery” instead of “Origin → Destination”
+
+==================================================
+NEW TRIP PAGE — EQUIPMENT INFORMATION TAB
+==================================================
+
+Update the Equipment Information tab.
+
+1. Searchable Combo Boxes
+
+Trailer and Tractor selection should be searchable combo boxes, not simple dropdowns.
+
+Reason:
+A company may have many tractors and trailers.
+
+Requirements:
+- Tractor searchable combo box should show only active tractors.
+- Trailer searchable combo box should show only active trailers.
+- User can type unit number, make, plate, or VIN/serial to search.
+- Use fake data with at least 10 active tractors and 10 active trailers.
+- If some equipment has Maintenance/Inactive status, do not show it in the selection results.
+
+Display each tractor option like:
+T-104 — 2022 Peterbilt 389 — TX KJ9218 — VIN 1XPXD49X1ND784221
+
+Display each trailer option like:
+RGN-55 — 2020 Fontaine RGN — 55 ft — TX 77B-4412
+
+2. Add New Tractor Button
+
+Near the tractor combo box, add:
+“+ Add New Tractor”
+
+When clicked:
+- Open a modal/popup form.
+- User can add a new tractor.
+- After save, the new tractor should be added to fake data and immediately appear/selectable in the searchable combo box.
+
+New Tractor modal fields:
+- Unit Number
+- Year
+- Make
+- License Plate
+- License State
+- VIN
+- Status, default Active
+- Axle Information section:
+  - user can add as many axle rows as needed
+  - each axle row has:
+    - Axle Weight
+    - Spacing to Next Axle
+  - Add Axle button
+  - Remove Axle button
+
+3. Add New Trailer Button
+
+Near the trailer combo box, add:
+“+ Add New Trailer”
+
+When clicked:
+- Open a modal/popup form.
+- User can add a new trailer.
+- After save, the new trailer should be added to fake data and immediately appear/selectable in the searchable combo box.
+
+New Trailer modal fields:
+- Unit Number
+- Year
+- Make
+- License Plate
+- License State
+- Serial Number
+- Trailer Length
+- Trailer Type
+- Status, default Active
+- Axle Information section:
+  - user can add as many axle rows as needed
+  - each axle row has:
+    - Axle Weight
+    - Spacing to Next Axle
+  - Add Axle button
+  - Remove Axle button
+
+4. Equipment Selection Should Drive Axle Tab
+
+When user selects tractor and trailer:
+- store selected tractor axle info
+- store selected trailer axle info
+- Axle Information tab should auto-populate from selected tractor + selected trailer axle information
+
+==================================================
+NEW TRIP PAGE — LOAD INFORMATION TAB
+==================================================
+
+Update the Load Information tab.
+
+1. Delete these fields:
+- Trailer Type
+- Loading Configuration
+
+Remove them from the Load Information tab.
+
+2. Load Description Mandatory
+
+Make “Load Description” mandatory.
+
+Label:
+Load Description *
+
+Validation:
+- User cannot continue if Load Description is blank.
+- Show inline validation message:
+  “Load description is required.”
+
+3. Keep/Improve Load Fields
+
+Keep these fields if already present:
+- Load Description
+- Number of Pieces
+- Machinery Make
+- Machinery Model
+- Machinery Serial Number(s)
+
+Make the UI clean and simple.
+
+==================================================
+NEW TRIP PAGE — TAB ORDER CHANGE
+==================================================
+
+Move the Axle tab before the Dimension tab.
+
+New wizard order should be:
+
+1. Trip Information
+2. Pickup & Delivery
+3. Equipment Information
+4. Load Information
+5. Axle Information
+6. Dimension Information
+7. State Information
+8. Permit Coverage Check
+9. Review & Submit
+
+Make sure stepper/progress indicator and Next/Back logic reflect this new order.
+
+==================================================
+NEW TRIP PAGE — AXLE INFORMATION TAB
+==================================================
+
+1. Add Legal Load Checkbox
+
+At the top of the Axle Information tab, add a checkbox:
+
+“Legal Load”
+
+Meaning:
+The user confirms the axle weights and spacing are legal.
+
+Behavior:
+- User should be able to check/uncheck.
+- If unchecked, show a warning:
+  “Please confirm whether this is a legal load or review axle configuration.”
+- Do not necessarily block user unless current form validation already requires it.
+- But show it clearly in the Review & Submit page.
+
+2. Axle Information Should Come From Selected Equipment
+
+Axle information should be picked from Equipment Information because tractor and trailer should already have axle info.
+
+Behavior:
+- When tractor and trailer are selected, auto-populate axle rows by combining:
+  - selected tractor axles
+  - selected trailer axles
+- Show which axle belongs to tractor or trailer.
+
+Table columns:
+- Equipment Type: Tractor / Trailer
+- Equipment Unit
+- Axle #
+- Weight
+- Spacing to Next Axle
+- Action
+
+User can edit the auto-populated axle weights/spacings for this trip if needed.
+
+Also add:
+- Add Axle Row
+- Remove Axle Row
+- Reset From Equipment button
+
+Validation:
+- Axle Weight is required.
+- Spacing is required except maybe last axle.
+- Show total axle weight.
+- Show warning if total axle weight does not match total trip weight/dimension summary if available.
+
+==================================================
+NEW TRIP PAGE — STATE INFORMATION TAB
+==================================================
+
+Update the State Information tab.
+
+1. State Selection Checkboxes
+
+For each state, show a checkbox so the user can pick which states require permits.
+
+MVP states:
+- Texas
+- California
+
+For demo, you may also show disabled/future states:
+- Arizona
+- New Mexico
+- Nevada
+- Oregon
+- Ohio
+- Illinois
+
+Behavior:
+- At least one state must be selected to pass this tab.
+- Show validation:
+  “Select at least one state to continue.”
+
+2. Map Display
+
+Add a map area in this tab.
+
+Because this is a prototype:
+- If real Google Maps integration already exists, use it.
+- If not, show a realistic map placeholder panel.
+- The map should represent Pickup to Delivery route.
+- Title: “Pickup to Delivery Route Preview”
+- Show pickup marker and delivery marker.
+- Show route line placeholder.
+
+3. Route Auto-Population
+
+Once user picks one or more states:
+- Populate high-level route text into “Requested Route” fields.
+
+Example:
+If Pickup = Houston, TX and Delivery = Fresno, CA:
+
+Texas selected:
+Requested Route:
+“I-10 W from Houston through San Antonio to El Paso”
+
+California selected:
+Requested Route:
+“I-10 W into California, connect to CA-99 N toward Fresno”
+
+If only Texas selected:
+Only Texas requested route appears.
+
+If California selected:
+California requested route appears.
+
+4. State Route Table
+
+Show selected states in a table:
+
+Columns:
+- Selected
+- State
+- Date Entered
+- Requested Route
+- Filing Needed
+- Notes
+
+Example rows:
+[x] Texas | May 10, 2026 | I-10 W from Houston through San Antonio to El Paso | Yes | RPA filing if no annual permit
+[x] California | May 12, 2026 | I-10 W into California, CA-99 N to Fresno | Yes | RPA filing if no annual permit
+
+==================================================
+EQUIPMENT PAGE UPDATE
+==================================================
+
+Current equipment list looks fine, but improve structure.
+
+1. Separate Pages or Tabs
+
+Better to have separate pages/tabs for:
+- Tractors
+- Trailers
+
+Make the UI feel like separate management sections.
+
+2. Add New Tractor
+
+On Tractor page:
+- Add “+ Add Tractor” button.
+- Clicking opens the same modal/popup form used in New Trip Equipment tab.
+
+Tractor form fields:
+- Unit Number
+- Year
+- Make
+- License Plate
+- License State
+- VIN
+- Status
+- Axle Information section
+
+Axle Information:
+- User can add as many axles as needed.
+- Each axle row must have:
+  - Weight
+  - Spacing
+- Add Axle button
+- Remove Axle button
+- Validate weight and spacing fields.
+
+3. Add New Trailer
+
+On Trailer page:
+- Add “+ Add Trailer” button.
+- Clicking opens the same modal/popup form used in New Trip Equipment tab.
+
+Trailer form fields:
+- Unit Number
+- Year
+- Make
+- License Plate
+- License State
+- Serial Number
+- Trailer Length
+- Trailer Type
+- Status
+- Axle Information section
+
+Axle Information:
+- User can add as many axles as needed.
+- Each axle row must have:
+  - Weight
+  - Spacing
+- Add Axle button
+- Remove Axle button
+- Validate weight and spacing fields.
+
+4. Equipment Axle Details
+
+In tractor/trailer list rows or details modal:
+- Show small axle summary, for example:
+  “3 axles / 46,000 lbs”
+  “4 axles / 80,000 lbs”
+- Add View Details action to show axle configuration.
+
+==================================================
+FAKE DATA REQUIREMENTS
+==================================================
+
+Add at least 10 active tractors and 10 active trailers.
+
+Each tractor should include axle information.
+
+Example tractor fake data:
+1. T-104 | 2022 Peterbilt 389 | TX KJ9218 | Active | Axles: 12k, 17k, 17k
+2. T-205 | 2021 Freightliner Cascadia | CA 8TRK452 | Active | Axles: 12k, 18k, 18k
+3. T-301 | 2020 Kenworth W900 | TX TX8842 | Active | Axles: 13k, 20k, 20k
+4. T-401 | 2023 Peterbilt 579 | CA CA7721 | Active | Axles: 12k, 18k, 18k
+5. T-502 | 2019 Volvo VNL | TX TX5521 | Active | Axles: 12k, 17k, 17k
+6. T-700 | 2022 Mack Anthem | CA CA3309 | Active | Axles: 13k, 18k, 18k
+7. T-811 | 2020 International LT | CA CA8841 | Active | Axles: 12k, 17k, 17k
+8. T-909 | 2021 Western Star 4900 | TX TX9918 | Active | Axles: 14k, 20k, 20k
+9. T-100 | 2018 Kenworth T880 | CA CA1102 | Active | Axles: 13k, 18k, 18k
+10. T-612 | 2024 Freightliner 122SD | TX TX7344 | Active | Axles: 14k, 20k, 20k
+
+Add a couple inactive/maintenance tractors but do not show them in New Trip searchable combo box.
+
+Example trailer fake data:
+1. RGN-55 | 2020 Fontaine RGN | 55 ft | TX 77B-4412 | Active | Axles: 20k, 20k, 20k, 20k
+2. STEP-48 | 2021 Dorsey Step Deck | 48 ft | CA 44T-9912 | Active | Axles: 20k, 20k
+3. FLAT-53 | 2019 Utility Flatbed | 53 ft | TX 11F-8831 | Active | Axles: 20k, 20k
+4. RGN-60 | 2022 Trail King RGN | 60 ft | CA 91R-7812 | Active | Axles: 20k, 20k, 20k, 20k
+5. LOW-48 | 2020 XL Specialized Lowboy | 48 ft | TX 19L-6611 | Active | Axles: 20k, 20k, 20k
+6. EXT-60 | 2021 Faymonville Extendable | 60 ft | CA 28E-8842 | Active | Axles: 18k, 18k, 18k, 18k
+7. STEP-53 | 2018 Great Dane Step Deck | 53 ft | TX 31S-9001 | Active | Axles: 20k, 20k
+8. RGN-50 | 2019 Talbert RGN | 50 ft | CA 41R-7732 | Active | Axles: 20k, 20k, 20k
+9. FLAT-48 | 2023 Reitnouer Flatbed | 48 ft | TX 91F-5510 | Active | Axles: 20k, 20k
+10. LOW-60 | 2022 Aspen Lowboy | 60 ft | CA 77L-3321 | Active | Axles: 20k, 20k, 20k, 20k
+
+Add a couple inactive/maintenance trailers but do not show them in New Trip searchable combo box.
+
+==================================================
+REVIEW & SUBMIT PAGE UPDATE
+==================================================
+
+Update final review page to include:
+
+- Auto-generated Load Pro ID
+- Selected permit type checkboxes
+- Pickup address
+- Delivery address
+- Selected tractor
+- Selected trailer
+- Load description
+- Legal Load checkbox result
+- Axle summary
+- Dimension summary
+- Selected states
+- Requested routes
+- Permit coverage results
+- Which states will create RPA jobs
+- Which states are covered by annual permits
+
+Example:
+Load Pro ID: LOAD-2026-008829
+Permit Types: Oversized, Overweight, Overhang
+Pickup: Houston, TX
+Delivery: Fresno, CA
+Truck: T-104
+Trailer: RGN-55
+Legal Load: Yes
+TX: Covered by Annual Permit — no RPA job
+CA: Trailer Mismatch — create RPA job
+
+==================================================
+QUALITY REQUIREMENTS
+==================================================
+
+- Keep visual design professional.
+- Do not break existing dashboard/trip/detail pages.
+- Make all updated forms responsive.
+- Add validation messages where specified.
+- Make modals clean and reusable.
+- Keep fake data realistic.
+- Preserve existing fake RPA and annual permit logic.
+- Ensure New Trip wizard tab order is updated.
+- Ensure all references use Pickup/Delivery instead of Origin/Destination inside New Trip flow.
+- Use clear status badges and helpful messages.
+
+Final goal:
+Update the existing generated UI so it better matches the real PermitRoute AI workflow and can be shown to a business partner as an improved demo.

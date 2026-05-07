@@ -1,5 +1,10 @@
 import { create } from "zustand";
 
+export interface AxleInfo {
+  weight: string;
+  spacing: string;
+}
+
 export interface Trip {
   id: string;
   route: string;
@@ -7,11 +12,7 @@ export interface Trip {
   trailer: string;
   states: string[];
   status: string;
-  stateStatuses: {
-    state: string;
-    status: string;
-    color: string;
-  }[];
+  stateStatuses: { state: string; status: string; color: string }[];
   startDate: string;
   lastUpdated: string;
 }
@@ -32,22 +33,16 @@ export interface AnnualPermit {
 
 export interface Equipment {
   id: string;
+  year?: string;
   make: string;
   plate: string;
+  licenseState?: string;
   status: string;
   type?: string;
   length?: string;
-}
-
-export interface RPAJob {
-  id: string;
-  state: string;
-  tripId: string;
-  adapter: string;
-  status: string;
-  color: string;
-  currentStep: string;
-  lastUpdated: string;
+  vin?: string;
+  serialNumber?: string;
+  axles?: AxleInfo[];
 }
 
 export interface Document {
@@ -74,6 +69,17 @@ export interface Notification {
   timestamp: string;
 }
 
+export interface RPAJob {
+  id: string;
+  state: string;
+  tripId: string;
+  adapter: string;
+  status: string;
+  color: string;
+  currentStep: string;
+  lastUpdated: string;
+}
+
 export const initialTrips: Trip[] = [
   { id: "TRIP-1001", route: "Houston TX → Fresno CA", truck: "T-104", trailer: "RGN-55", states: ["TX", "CA"], status: "Partially Filed", stateStatuses: [{ state: "TX", status: "Covered by Annual Permit", color: "purple" }, { state: "CA", status: "Waiting Admin Review", color: "yellow" }], startDate: "May 10 2026", lastUpdated: "May 8 2026" },
   { id: "TRIP-1002", route: "Dallas TX → Austin TX", truck: "T-205", trailer: "STEP-48", states: ["TX"], status: "Approved", stateStatuses: [{ state: "TX", status: "Approved", color: "green" }], startDate: "May 11 2026", lastUpdated: "May 9 2026" },
@@ -84,7 +90,7 @@ export const initialTrips: Trip[] = [
   { id: "TRIP-1007", route: "Oakland CA → Phoenix AZ", truck: "T-205", trailer: "RGN-55", states: ["CA"], status: "New Filing Required", stateStatuses: [{ state: "CA", status: "Tractor Mismatch", color: "orange" }], startDate: "May 16 2026", lastUpdated: "May 14 2026" },
   { id: "TRIP-1008", route: "Fresno CA → Dallas TX", truck: "T-104", trailer: "LOW-48", states: ["CA", "TX"], status: "Failed Action Needed", stateStatuses: [{ state: "CA", status: "Failed", color: "red" }, { state: "TX", status: "Equipment Mismatch", color: "orange" }], startDate: "May 17 2026", lastUpdated: "May 15 2026" },
   { id: "TRIP-1009", route: "Corpus Christi TX → Los Angeles CA", truck: "T-700", trailer: "RGN-55", states: ["TX", "CA"], status: "Draft", stateStatuses: [{ state: "TX", status: "Not Started", color: "gray" }, { state: "CA", status: "Not Started", color: "gray" }], startDate: "May 18 2026", lastUpdated: "May 16 2026" },
-  { id: "TRIP-1010", route: "San Jose CA → Sacramento CA", truck: "T-301", trailer: "STEP-53", states: ["CA"], status: "Completed", stateStatuses: [{ state: "CA", status: "Approved PDF Ready", color: "green" }], startDate: "May 19 2026", lastUpdated: "May 17 2026" }
+  { id: "TRIP-1010", route: "San Jose CA → Sacramento CA", truck: "T-301", trailer: "STEP-53", states: ["CA"], status: "Completed", stateStatuses: [{ state: "CA", status: "Approved PDF Ready", color: "green" }], startDate: "May 19 2026", lastUpdated: "May 17 2026" },
 ];
 
 export const initialAnnualPermits: AnnualPermit[] = [
@@ -101,29 +107,29 @@ export const initialAnnualPermits: AnnualPermit[] = [
 ];
 
 export const initialTractors: Equipment[] = [
-  { id: "T-104", make: "2022 Peterbilt 389", plate: "TX plate KJ9218", status: "Active" },
-  { id: "T-205", make: "2021 Freightliner Cascadia", plate: "CA plate 8TRK452", status: "Active" },
-  { id: "T-301", make: "2020 Kenworth W900", plate: "TX plate TX8842", status: "Active" },
-  { id: "T-401", make: "2023 Peterbilt 579", plate: "CA plate CA7721", status: "Active" },
-  { id: "T-502", make: "2019 Volvo VNL", plate: "TX plate TX5521", status: "Maintenance" },
-  { id: "T-700", make: "2022 Mack Anthem", plate: "CA plate CA3309", status: "Active" },
-  { id: "T-811", make: "2020 International LT", plate: "CA plate CA8841", status: "Active" },
-  { id: "T-909", make: "2021 Western Star 4900", plate: "TX plate TX9918", status: "Active" },
-  { id: "T-100", make: "2018 Kenworth T880", plate: "CA plate CA1102", status: "Needs Inspection" },
-  { id: "T-612", make: "2024 Freightliner 122SD", plate: "TX plate TX7344", status: "Active" },
+  { id: "T-104", year: "2022", make: "2022 Peterbilt 389", plate: "TX plate KJ9218", licenseState: "TX", vin: "1XPXD49X1ND784221", status: "Active", axles: [{ weight: "12,000", spacing: "—" }, { weight: "17,000", spacing: "14' 2\"" }, { weight: "17,000", spacing: "4' 6\"" }] },
+  { id: "T-205", year: "2021", make: "2021 Freightliner Cascadia", plate: "CA plate 8TRK452", licenseState: "CA", vin: "1FUJGBDV9MLGM2910", status: "Active", axles: [{ weight: "12,000", spacing: "—" }, { weight: "18,000", spacing: "15' 0\"" }, { weight: "18,000", spacing: "4' 6\"" }] },
+  { id: "T-301", year: "2020", make: "2020 Kenworth W900", plate: "TX plate TX8842", licenseState: "TX", vin: "1NKWX0TX0LJ410882", status: "Active", axles: [{ weight: "13,000", spacing: "—" }, { weight: "20,000", spacing: "16' 0\"" }, { weight: "20,000", spacing: "4' 6\"" }] },
+  { id: "T-401", year: "2023", make: "2023 Peterbilt 579", plate: "CA plate CA7721", licenseState: "CA", vin: "2NP3LK0X7PM642318", status: "Active", axles: [{ weight: "12,000", spacing: "—" }, { weight: "18,000", spacing: "14' 6\"" }, { weight: "18,000", spacing: "4' 6\"" }] },
+  { id: "T-700", year: "2022", make: "2022 Mack Anthem", plate: "CA plate CA3309", licenseState: "CA", vin: "1M1AN07Y5NM002201", status: "Active", axles: [{ weight: "13,000", spacing: "—" }, { weight: "18,000", spacing: "15' 4\"" }, { weight: "18,000", spacing: "4' 6\"" }] },
+  { id: "T-811", year: "2020", make: "2020 International LT", plate: "CA plate CA8841", licenseState: "CA", vin: "3HSDJSJR7LN544102", status: "Active", axles: [{ weight: "12,000", spacing: "—" }, { weight: "17,000", spacing: "14' 0\"" }, { weight: "17,000", spacing: "4' 6\"" }] },
+  { id: "T-909", year: "2021", make: "2021 Western Star 4900", plate: "TX plate TX9918", licenseState: "TX", vin: "5KJJAJBR3MPGX3812", status: "Active", axles: [{ weight: "14,000", spacing: "—" }, { weight: "20,000", spacing: "16' 6\"" }, { weight: "20,000", spacing: "4' 6\"" }] },
+  { id: "T-612", year: "2024", make: "2024 Freightliner 122SD", plate: "TX plate TX7344", licenseState: "TX", vin: "1FUJG5DY8NLHK8812", status: "Active", axles: [{ weight: "14,000", spacing: "—" }, { weight: "20,000", spacing: "15' 8\"" }, { weight: "20,000", spacing: "4' 6\"" }] },
+  { id: "T-502", year: "2019", make: "2019 Volvo VNL", plate: "TX plate TX5521", licenseState: "TX", vin: "4V4NC9EH3KN207401", status: "Maintenance", axles: [{ weight: "12,000", spacing: "—" }, { weight: "17,000", spacing: "14' 0\"" }, { weight: "17,000", spacing: "4' 6\"" }] },
+  { id: "T-100", year: "2018", make: "2018 Kenworth T880", plate: "CA plate CA1102", licenseState: "CA", vin: "1NKZX4TX7JJ214809", status: "Needs Inspection", axles: [{ weight: "13,000", spacing: "—" }, { weight: "18,000", spacing: "15' 0\"" }, { weight: "18,000", spacing: "4' 6\"" }] },
 ];
 
 export const initialTrailers: Equipment[] = [
-  { id: "RGN-55", make: "2020 Fontaine RGN", length: "55ft", plate: "TX plate 77B-4412", type: "Lowboy/RGN", status: "Active" },
-  { id: "STEP-48", make: "2021 Dorsey Step Deck", length: "48ft", plate: "CA plate 44T-9912", type: "Step Deck", status: "Active" },
-  { id: "FLAT-53", make: "2019 Utility Flatbed", length: "53ft", plate: "TX plate 11F-8831", type: "Flatbed", status: "Active" },
-  { id: "RGN-60", make: "2022 Trail King RGN", length: "60ft", plate: "CA plate 91R-7812", type: "RGN", status: "Active" },
-  { id: "LOW-48", make: "2020 XL Specialized Lowboy", length: "48ft", plate: "TX plate 19L-6611", type: "Lowboy", status: "Active" },
-  { id: "EXT-60", make: "2021 Faymonville Extendable", length: "60ft", plate: "CA plate 28E-8842", type: "Extendable", status: "Active" },
-  { id: "STEP-53", make: "2018 Great Dane Step Deck", length: "53ft", plate: "TX plate 31S-9001", type: "Step Deck", status: "Maintenance" },
-  { id: "RGN-50", make: "2019 Talbert RGN", length: "50ft", plate: "CA plate 41R-7732", type: "RGN", status: "Active" },
-  { id: "FLAT-48", make: "2023 Reitnouer Flatbed", length: "48ft", plate: "TX plate 91F-5510", type: "Flatbed", status: "Active" },
-  { id: "LOW-60", make: "2022 Aspen Lowboy", length: "60ft", plate: "CA plate 77L-3321", type: "Lowboy", status: "Needs Inspection" },
+  { id: "RGN-55", year: "2020", make: "2020 Fontaine RGN", length: "55ft", plate: "TX plate 77B-4412", licenseState: "TX", serialNumber: "FNT2020RGN55001", type: "Lowboy/RGN", status: "Active", axles: [{ weight: "20,000", spacing: "—" }, { weight: "20,000", spacing: "4' 6\"" }, { weight: "20,000", spacing: "4' 6\"" }, { weight: "20,000", spacing: "4' 6\"" }] },
+  { id: "STEP-48", year: "2021", make: "2021 Dorsey Step Deck", length: "48ft", plate: "CA plate 44T-9912", licenseState: "CA", serialNumber: "DOR2021STP48992", type: "Step Deck", status: "Active", axles: [{ weight: "20,000", spacing: "—" }, { weight: "20,000", spacing: "4' 6\"" }] },
+  { id: "FLAT-53", year: "2019", make: "2019 Utility Flatbed", length: "53ft", plate: "TX plate 11F-8831", licenseState: "TX", serialNumber: "UTL2019FLT53118", type: "Flatbed", status: "Active", axles: [{ weight: "20,000", spacing: "—" }, { weight: "20,000", spacing: "4' 6\"" }] },
+  { id: "RGN-60", year: "2022", make: "2022 Trail King RGN", length: "60ft", plate: "CA plate 91R-7812", licenseState: "CA", serialNumber: "TRK2022RGN60781", type: "RGN", status: "Active", axles: [{ weight: "20,000", spacing: "—" }, { weight: "20,000", spacing: "4' 6\"" }, { weight: "20,000", spacing: "4' 6\"" }, { weight: "20,000", spacing: "4' 6\"" }] },
+  { id: "LOW-48", year: "2020", make: "2020 XL Specialized Lowboy", length: "48ft", plate: "TX plate 19L-6611", licenseState: "TX", serialNumber: "XLS2020LOW48661", type: "Lowboy", status: "Active", axles: [{ weight: "20,000", spacing: "—" }, { weight: "20,000", spacing: "4' 6\"" }, { weight: "20,000", spacing: "4' 6\"" }] },
+  { id: "EXT-60", year: "2021", make: "2021 Faymonville Extendable", length: "60ft", plate: "CA plate 28E-8842", licenseState: "CA", serialNumber: "FAY2021EXT60884", type: "Extendable", status: "Active", axles: [{ weight: "18,000", spacing: "—" }, { weight: "18,000", spacing: "4' 6\"" }, { weight: "18,000", spacing: "4' 6\"" }, { weight: "18,000", spacing: "4' 6\"" }] },
+  { id: "RGN-50", year: "2019", make: "2019 Talbert RGN", length: "50ft", plate: "CA plate 41R-7732", licenseState: "CA", serialNumber: "TAL2019RGN50773", type: "RGN", status: "Active", axles: [{ weight: "20,000", spacing: "—" }, { weight: "20,000", spacing: "4' 6\"" }, { weight: "20,000", spacing: "4' 6\"" }] },
+  { id: "FLAT-48", year: "2023", make: "2023 Reitnouer Flatbed", length: "48ft", plate: "TX plate 91F-5510", licenseState: "TX", serialNumber: "REI2023FLT48551", type: "Flatbed", status: "Active", axles: [{ weight: "20,000", spacing: "—" }, { weight: "20,000", spacing: "4' 6\"" }] },
+  { id: "STEP-53", year: "2018", make: "2018 Great Dane Step Deck", length: "53ft", plate: "TX plate 31S-9001", licenseState: "TX", serialNumber: "GRD2018STP53900", type: "Step Deck", status: "Maintenance", axles: [{ weight: "20,000", spacing: "—" }, { weight: "20,000", spacing: "4' 6\"" }] },
+  { id: "LOW-60", year: "2022", make: "2022 Aspen Lowboy", length: "60ft", plate: "CA plate 77L-3321", licenseState: "CA", serialNumber: "ASP2022LOW60332", type: "Lowboy", status: "Needs Inspection", axles: [{ weight: "20,000", spacing: "—" }, { weight: "20,000", spacing: "4' 6\"" }, { weight: "20,000", spacing: "4' 6\"" }, { weight: "20,000", spacing: "4' 6\"" }] },
 ];
 
 export const initialRPAJobs: RPAJob[] = [
@@ -175,7 +181,9 @@ interface AppState {
   addTrip: (trip: Trip) => void;
   annualPermits: AnnualPermit[];
   tractors: Equipment[];
+  addTractor: (t: Equipment) => void;
   trailers: Equipment[];
+  addTrailer: (t: Equipment) => void;
   rpaJobs: RPAJob[];
   updateRpaJobStatus: (id: string, status: string, color: string) => void;
   documents: Document[];
@@ -191,19 +199,21 @@ export const useStore = create<AppState>((set) => ({
   addTrip: (trip) => set((state) => ({ trips: [trip, ...state.trips] })),
   annualPermits: initialAnnualPermits,
   tractors: initialTractors,
+  addTractor: (t) => set((state) => ({ tractors: [...state.tractors, t] })),
   trailers: initialTrailers,
+  addTrailer: (t) => set((state) => ({ trailers: [...state.trailers, t] })),
   rpaJobs: initialRPAJobs,
   updateRpaJobStatus: (id, status, color) => set((state) => ({
-    rpaJobs: state.rpaJobs.map((job) => job.id === id ? { ...job, status, color } : job)
+    rpaJobs: state.rpaJobs.map((job) => job.id === id ? { ...job, status, color } : job),
   })),
   documents: initialDocuments,
   aiRoutes: initialAIRoutes,
   notifications: initialNotifications,
   addNotification: (n) => set((state) => ({ notifications: [n, ...state.notifications] })),
   markNotificationRead: (id) => set((state) => ({
-    notifications: state.notifications.map((n) => n.id === id ? { ...n, read: true } : n)
+    notifications: state.notifications.map((n) => n.id === id ? { ...n, read: true } : n),
   })),
   markAllNotificationsRead: () => set((state) => ({
-    notifications: state.notifications.map((n) => ({ ...n, read: true }))
+    notifications: state.notifications.map((n) => ({ ...n, read: true })),
   })),
 }));

@@ -19,10 +19,16 @@ import {
   CheckCircle2,
   Info,
   CheckCheck,
+  MessageSquare,
+  Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { useStore } from "@/data/fakeData";
+import { useToast } from "@/hooks/use-toast";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -126,27 +132,19 @@ function NotificationBell() {
 
           <div className="max-h-80 overflow-y-auto divide-y divide-slate-50">
             {notifications.length === 0 && (
-              <div className="py-10 text-center text-sm text-slate-400">
-                No notifications
-              </div>
+              <div className="py-10 text-center text-sm text-slate-400">No notifications</div>
             )}
             {notifications.map((n) => (
               <button
                 key={n.id}
                 onClick={() => handleNotificationClick(n.id, n.link)}
-                className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors hover:bg-slate-50 ${
-                  !n.read ? "bg-blue-50/60" : "bg-white"
-                }`}
+                className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors hover:bg-slate-50 ${!n.read ? "bg-blue-50/60" : "bg-white"}`}
               >
                 <NotificationIcon type={n.type} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className={`text-sm font-semibold truncate ${!n.read ? "text-slate-900" : "text-slate-600"}`}>
-                      {n.title}
-                    </p>
-                    {!n.read && (
-                      <span className="shrink-0 w-2 h-2 rounded-full bg-blue-500" />
-                    )}
+                    <p className={`text-sm font-semibold truncate ${!n.read ? "text-slate-900" : "text-slate-600"}`}>{n.title}</p>
+                    {!n.read && <span className="shrink-0 w-2 h-2 rounded-full bg-blue-500" />}
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{n.message}</p>
                   <p className="text-[10px] text-slate-400 mt-1 font-mono">{n.timestamp}</p>
@@ -171,9 +169,129 @@ function NotificationBell() {
   );
 }
 
+function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const [location] = useLocation();
+  const [category, setCategory] = useState("");
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  function handleSend() {
+    if (!category || !message.trim()) return;
+    setSubmitting(true);
+    setTimeout(() => {
+      setSubmitting(false);
+      onClose();
+      setCategory("");
+      setMessage("");
+      toast({
+        title: "Support form submitted",
+        description: "Feedback sent to edwardrawsone@gmail.com",
+        duration: 4000,
+      });
+    }, 800);
+  }
+
+  const currentPage = location || "/dashboard";
+  const timestamp = new Date().toLocaleString();
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <MessageSquare className="w-5 h-5 text-primary" />
+            Submit Support Form
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-slate-700">Category *</label>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a category..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Bug Report">Bug Report</SelectItem>
+                <SelectItem value="Suggestion">Suggestion</SelectItem>
+                <SelectItem value="Feature Request">Feature Request</SelectItem>
+                <SelectItem value="Other">Other</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-slate-700">Feedback *</label>
+            <Textarea
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Describe what you found or what you want to improve…"
+              rows={4}
+              className="resize-none"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-slate-700">Screenshot</label>
+            <div className="border-2 border-dashed border-slate-200 rounded-lg p-4 bg-slate-50 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-slate-200 flex items-center justify-center shrink-0">
+                <Camera className="w-5 h-5 text-slate-400" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-slate-600">Screenshot attached automatically</p>
+                <p className="text-xs text-slate-400">Current view will be captured on submit</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-slate-50 rounded-lg p-3 space-y-1.5 text-xs text-slate-500 border border-slate-100">
+            <div className="flex justify-between">
+              <span className="font-medium text-slate-600">Current Page:</span>
+              <span className="font-mono">{currentPage}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="font-medium text-slate-600">Timestamp:</span>
+              <span className="font-mono">{timestamp}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="font-medium text-slate-600">Recipient:</span>
+              <span>edwardrawsone@gmail.com</span>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>
+          <Button
+            onClick={handleSend}
+            disabled={!category || !message.trim() || submitting}
+            className="gap-2"
+          >
+            {submitting ? "Sending…" : "Send Feedback"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SupportButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors focus:outline-none"
+      title="Submit Support Form"
+    >
+      <MessageSquare className="w-5 h-5" />
+    </button>
+  );
+}
+
 export function AppLayout({ children }: AppLayoutProps) {
   const [location] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
 
   const NavLinks = ({ onClick }: { onClick?: () => void }) => (
     <nav className="space-y-1 mt-4 flex-1">
@@ -204,9 +322,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                 : "text-slate-300 hover:bg-slate-800 hover:text-white"
             }`}
           >
-            <item.icon
-              className={`mr-3 h-5 w-5 ${isActuallyActive ? "text-primary" : "text-slate-400"}`}
-            />
+            <item.icon className={`mr-3 h-5 w-5 ${isActuallyActive ? "text-primary" : "text-slate-400"}`} />
             {item.label}
           </Link>
         );
@@ -225,7 +341,10 @@ export function AppLayout({ children }: AppLayoutProps) {
             </div>
             <span className="text-white font-bold tracking-tight text-lg">PermitRoute AI</span>
           </div>
-          <NotificationBell />
+          <div className="flex items-center gap-1">
+            <NotificationBell />
+            <SupportButton onClick={() => setSupportOpen(true)} />
+          </div>
         </div>
         <div className="flex-1 overflow-y-auto py-4">
           <NavLinks />
@@ -253,6 +372,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             <span className="text-white font-bold tracking-tight">PermitRoute AI</span>
           </div>
           <div className="flex items-center gap-1">
+            <SupportButton onClick={() => setSupportOpen(true)} />
             <NotificationBell />
             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
               <SheetTrigger asChild>
@@ -276,6 +396,8 @@ export function AppLayout({ children }: AppLayoutProps) {
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>
+
+      <SupportFormModal open={supportOpen} onClose={() => setSupportOpen(false)} />
     </div>
   );
 }

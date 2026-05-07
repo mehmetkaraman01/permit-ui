@@ -36,10 +36,23 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 - **Routing**: wouter
 - **Pages**: Login, Dashboard, Trips, New Trip Wizard (9-step), Trip Detail, Annual Permits, Equipment, Company Profile, RPA Jobs, RPA Job Monitor, Documents, AI Route Analysis, Admin Dashboard, Settings
 - **Key files**:
-  - `src/data/fakeData.ts` — all fake data (trips, permits, equipment, RPA jobs) via Zustand store
-  - `src/components/layout/AppLayout.tsx` — sidebar navigation layout
+  - `src/data/fakeData.ts` — all fake data (trips, permits, equipment, RPA jobs) via Zustand store; includes `addTractor` / `addTrailer` actions; Equipment type has `axles[]`, `vin`, `year`, `licenseState`, `serialNumber`
+  - `src/components/layout/AppLayout.tsx` — sidebar nav + NotificationBell (custom dropdown, NOT Radix Popover) + SupportFormModal (submit to edwardrawsone@gmail.com, fake success toast)
   - `src/components/ui/status-badge.tsx` — colored status badge component
-  - `src/pages/` — all 14 page components
+  - `src/pages/NewTrip.tsx` — 9-step wizard: Trip Info (Load Pro ID auto-gen, permit type checkboxes), Pickup & Delivery, Equipment (searchable combos, Add Tractor/Trailer modals), Load (no Trailer Type/Loading Config, Load Description required), Axle (Legal Load checkbox, auto-populate from equipment), Dimensions, States (checkboxes + map placeholder + route table), Coverage, Review
+  - `src/pages/Equipment.tsx` — Tractors/Trailers tabs with axle summary, Add Tractor/Trailer modals, View Axles modal
+
+## Architecture decisions
+- No Radix Popover — causes "Invalid hook call / useMemo null" due to duplicate React; use custom dropdown with `useRef` + `mousedown` event for dismissal instead
+- Searchable equipment combos: custom Input + filtered list pattern (no cmdk/Radix Command) for same reason
+- `Equipment as EquipmentItem` alias in Equipment.tsx to avoid name clash with the default export page function
+- All fake data is in-memory Zustand; no network calls in the demo
+
+## Gotchas
+- Bare `>` in JSX text causes Vite transform errors — use `{">"}` or rephrase
+- Do NOT use `wouter` `<Link>` with nested `<a>` elements
+- New Trip wizard: all step state is lifted to parent `NewTrip` component; steps receive `formData` + `update` props
+- Equipment page imports the type as `EquipmentItem` to avoid duplicate declaration conflict
 
 ### API Server (`artifacts/api-server`)
 - **Type**: Express API server
