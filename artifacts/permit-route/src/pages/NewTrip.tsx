@@ -1135,6 +1135,7 @@ function RouteMap({ pickup, delivery, onStatesDetected }: {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [detecting, setDetecting] = useState(false);
   const [routeError, setRouteError] = useState(false);
+  const extractionVersion = useRef(0);
 
   useEffect(() => {
     if (!isLoaded || !pickup.city || !delivery.city) return;
@@ -1160,6 +1161,7 @@ function RouteMap({ pickup, delivery, onStatesDetected }: {
   async function extractStates(res: google.maps.DirectionsResult, idx: number) {
     const route = res.routes[idx];
     if (!route) return;
+    const myVersion = ++extractionVersion.current;
     setDetecting(true);
     try {
       const steps = route.legs.flatMap((l) => l.steps);
@@ -1169,7 +1171,6 @@ function RouteMap({ pickup, delivery, onStatesDetected }: {
         steps[steps.length - 1].end_location,
       ];
       const geocoder = new google.maps.Geocoder();
-      // Collect all (stateName, pointIndex) pairs across concurrent calls
       const allEntries: { name: string; ptIdx: number }[] = [];
       await Promise.all(
         points.map(async (loc, ptIdx) => {
@@ -1184,7 +1185,8 @@ function RouteMap({ pickup, delivery, onStatesDetected }: {
           } catch {}
         })
       );
-      // Sort by point index, then deduplicate — first occurrence of each state wins
+      // Ignore if a newer extraction was started while we were awaiting
+      if (myVersion !== extractionVersion.current) return;
       allEntries.sort((a, b) => a.ptIdx - b.ptIdx);
       const seen = new Set<string>();
       const states = allEntries
@@ -1196,7 +1198,7 @@ function RouteMap({ pickup, delivery, onStatesDetected }: {
         .map(({ name }) => name);
       onStatesDetected(states, route.summary);
     } finally {
-      setDetecting(false);
+      if (myVersion === extractionVersion.current) setDetecting(false);
     }
   }
 
