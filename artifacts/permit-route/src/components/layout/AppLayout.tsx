@@ -172,21 +172,35 @@ function NotificationBell() {
   );
 }
 
+async function uploadToImgbb(dataUrl: string): Promise<string | null> {
+  const apiKey = import.meta.env.VITE_IMGBB_API_KEY;
+  if (!apiKey) return null;
+  try {
+    const base64 = dataUrl.split(",")[1];
+    const form = new FormData();
+    form.append("key", apiKey);
+    form.append("image", base64);
+    const res = await fetch("https://api.imgbb.com/1/upload", { method: "POST", body: form });
+    const data = await res.json();
+    return data?.data?.url ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { toast } = useToast();
   const [location] = useLocation();
-  const [senderName, setSenderName] = useState("");
-  const [senderEmail, setSenderEmail] = useState("");
   const [category, setCategory] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [screenshotUrl, setScreenshotUrl] = useState<string | null>(null);
+  const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | null>(null);
   const [screenshotLoading, setScreenshotLoading] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setScreenshotLoading(true);
-    setScreenshotUrl(null);
+    setScreenshotDataUrl(null);
     setTimeout(() => {
       html2canvas(document.body, { scale: 0.5, useCORS: true, logging: false })
         .then((canvas) => {
@@ -197,37 +211,40 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
           resized.height = canvas.height * ratio;
           const ctx = resized.getContext("2d");
           if (ctx) ctx.drawImage(canvas, 0, 0, resized.width, resized.height);
-          setScreenshotUrl(resized.toDataURL("image/jpeg", 0.6));
+          setScreenshotDataUrl(resized.toDataURL("image/jpeg", 0.6));
         })
-        .catch(() => setScreenshotUrl(null))
+        .catch(() => setScreenshotDataUrl(null))
         .finally(() => setScreenshotLoading(false));
     }, 100);
   }, [open]);
 
   async function handleSend() {
-    if (!senderName.trim() || !senderEmail.trim() || !category || !message.trim()) return;
+    if (!category || !message.trim()) return;
     setSubmitting(true);
     try {
+      // Upload screenshot to ImgBB to get a public HTTPS URL email clients can display
+      let screenshotUrl = "No screenshot";
+      if (screenshotDataUrl) {
+        const uploaded = await uploadToImgbb(screenshotDataUrl);
+        screenshotUrl = uploaded ?? screenshotDataUrl; // fall back to data URL if upload fails
+      }
+
       await emailjs.send(
         import.meta.env.VITE_EMAILJS_SERVICE_ID,
         import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
         {
-          sender_name: senderName,
-          sender_email: senderEmail,
           category,
           message,
           page: location || "/dashboard",
           timestamp: new Date().toLocaleString(),
-          screenshot_url: screenshotUrl ?? "No screenshot available",
+          screenshot_url: screenshotUrl,
         },
         import.meta.env.VITE_EMAILJS_PUBLIC_KEY
       );
       onClose();
-      setSenderName("");
-      setSenderEmail("");
       setCategory("");
       setMessage("");
-      setScreenshotUrl(null);
+      setScreenshotDataUrl(null);
       toast({
         title: "Support form submitted",
         description: "Feedback sent to edwardrawsone@gmail.com",
@@ -247,6 +264,7 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
 
   const currentPage = location || "/dashboard";
   const timestamp = new Date().toLocaleString();
+  const hasImgbb = !!import.meta.env.VITE_IMGBB_API_KEY;
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -259,26 +277,6 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700">Your Name *</label>
-              <Input
-                value={senderName}
-                onChange={(e) => setSenderName(e.target.value)}
-                placeholder="Jane Smith"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700">Your Email *</label>
-              <Input
-                type="email"
-                value={senderEmail}
-                onChange={(e) => setSenderEmail(e.target.value)}
-                placeholder="jane@company.com"
-              />
-            </div>
-          </div>
-
           <div className="space-y-2">
             <label className="text-sm font-medium text-slate-700">Category *</label>
             <Select value={category} onValueChange={setCategory}>
@@ -317,10 +315,16 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
                   <p className="text-xs text-slate-400">Please wait</p>
                 </div>
               </div>
-            ) : screenshotUrl ? (
+            ) : screenshotDataUrl ? (
               <div className="border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
-                <img src={screenshotUrl} alt="Screenshot preview" className="w-full object-cover max-h-40 rounded-lg" />
-                <p className="text-xs text-slate-400 px-3 py-1.5 border-t border-slate-100">Screenshot will be included in the email</p>
+                <img src={screenshotDataUrl} alt="Screenshot preview" className="w-full object-cover max-h-40" />
+                <p className="text-xs px-3 py-1.5 border-t border-slate-100 flex items-center gap-1.5">
+                  {hasImgbb ? (
+                    <span className="text-emerald-600">Will be uploaded and embedded in the email</span>
+                  ) : (
+                    <span className="text-amber-600">Add VITE_IMGBB_API_KEY secret for email embedding</span>
+                  )}
+                </p>
               </div>
             ) : (
               <div className="border-2 border-dashed border-slate-200 rounded-lg p-4 bg-slate-50 flex items-center gap-3">
@@ -328,8 +332,8 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
                   <Camera className="w-5 h-5 text-slate-400" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-slate-600">Screenshot attached automatically</p>
-                  <p className="text-xs text-slate-400">Current view will be captured on submit</p>
+                  <p className="text-sm font-medium text-slate-600">Screenshot captured automatically</p>
+                  <p className="text-xs text-slate-400">Current view will be included on submit</p>
                 </div>
               </div>
             )}
@@ -358,7 +362,7 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
             disabled={!category || !message.trim() || submitting}
             className="gap-2"
           >
-            {submitting ? "Sending…" : "Send Feedback"}
+            {submitting ? "Uploading & sending…" : "Send Feedback"}
           </Button>
         </DialogFooter>
       </DialogContent>
