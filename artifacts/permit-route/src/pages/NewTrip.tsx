@@ -1218,7 +1218,8 @@ function RouteMap({ pickup, delivery, onStatesDetected }: {
     setDetecting(true);
     try {
       const steps = route.legs.flatMap((l) => l.steps);
-      const n = Math.max(1, Math.floor(steps.length / 12));
+      // Sample densely — aim for ~50 points so short-transit states aren't skipped
+      const n = Math.max(1, Math.floor(steps.length / 50));
       const points = [
         ...steps.filter((_, i) => i % n === 0).map((s) => s.start_location),
         steps[steps.length - 1].end_location,
@@ -1229,8 +1230,14 @@ function RouteMap({ pickup, delivery, onStatesDetected }: {
         points.map(async (loc, ptIdx) => {
           try {
             const { results } = await geocoder.geocode({ location: loc });
-            for (const r of results) {
-              const comp = r.address_components.find((c) =>
+            // Use only the best result per point (prefer exact administrative_area_level_1
+            // result; fall back to first result). This prevents the same state being
+            // pushed multiple times from a single geocode call at a border area.
+            const best =
+              results.find((r) => r.types.includes("administrative_area_level_1")) ??
+              results[0];
+            if (best) {
+              const comp = best.address_components.find((c) =>
                 c.types.includes("administrative_area_level_1")
               );
               if (comp) allEntries.push({ name: comp.long_name, ptIdx });
@@ -1241,6 +1248,7 @@ function RouteMap({ pickup, delivery, onStatesDetected }: {
       // Ignore if a newer extraction was started while we were awaiting
       if (myVersion !== extractionVersion.current) return;
       allEntries.sort((a, b) => a.ptIdx - b.ptIdx);
+      // Deduplicate: keep first occurrence of each state name (preserves travel order)
       const seen = new Set<string>();
       const states = allEntries
         .filter(({ name }) => {
