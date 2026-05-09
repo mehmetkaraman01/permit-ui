@@ -201,8 +201,15 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
     if (!open) return;
     setScreenshotLoading(true);
     setScreenshotDataUrl(null);
+    // Give the modal time to render before capturing, and skip cross-origin iframes
     setTimeout(() => {
-      html2canvas(document.body, { scale: 0.5, useCORS: true, logging: false })
+      html2canvas(document.body, {
+        scale: 0.5,
+        useCORS: true,
+        allowTaint: true,
+        logging: false,
+        ignoreElements: (el) => el.tagName === "IFRAME",
+      })
         .then((canvas) => {
           const resized = document.createElement("canvas");
           const maxW = 900;
@@ -211,33 +218,38 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
           resized.height = canvas.height * ratio;
           const ctx = resized.getContext("2d");
           if (ctx) ctx.drawImage(canvas, 0, 0, resized.width, resized.height);
-          setScreenshotDataUrl(resized.toDataURL("image/jpeg", 0.6));
+          setScreenshotDataUrl(resized.toDataURL("image/jpeg", 0.65));
         })
         .catch(() => setScreenshotDataUrl(null))
         .finally(() => setScreenshotLoading(false));
-    }, 100);
+    }, 300);
   }, [open]);
 
   async function handleSend() {
     if (!category || !message.trim()) return;
     setSubmitting(true);
     try {
-      // Upload screenshot to ImgBB to get a public HTTPS URL email clients can display
-      let screenshotUrl = "No screenshot";
+      // Upload screenshot to ImgBB to get a public HTTPS URL
+      let screenshotUrl: string | null = null;
       if (screenshotDataUrl) {
-        const uploaded = await uploadToImgbb(screenshotDataUrl);
-        screenshotUrl = uploaded ?? screenshotDataUrl; // fall back to data URL if upload fails
+        screenshotUrl = await uploadToImgbb(screenshotDataUrl);
       }
+
+      // Append screenshot URL directly into the message body so it appears
+      // in the email regardless of how the EmailJS template is configured
+      const fullMessage = screenshotUrl
+        ? `${message}\n\nScreenshot: ${screenshotUrl}`
+        : message;
 
       await emailjs.send(
         import.meta.env.VITE_EMAILJS_SERVICE_ID,
         import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
         {
           category,
-          message,
+          message: fullMessage,
           page: location || "/dashboard",
           timestamp: new Date().toLocaleString(),
-          screenshot_url: screenshotUrl,
+          screenshot_url: screenshotUrl ?? "No screenshot",
         },
         import.meta.env.VITE_EMAILJS_PUBLIC_KEY
       );
@@ -359,10 +371,10 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
           <Button variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>
           <Button
             onClick={handleSend}
-            disabled={!category || !message.trim() || submitting}
+            disabled={!category || !message.trim() || submitting || screenshotLoading}
             className="gap-2"
           >
-            {submitting ? "Uploading & sending…" : "Send Feedback"}
+            {screenshotLoading ? "Capturing screenshot…" : submitting ? "Uploading & sending…" : "Send Feedback"}
           </Button>
         </DialogFooter>
       </DialogContent>
