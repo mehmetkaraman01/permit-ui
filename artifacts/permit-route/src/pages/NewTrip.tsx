@@ -476,12 +476,12 @@ export default function NewTrip() {
 
   const [formData, setFormData] = useState<FormData>({
     loadProId: generateLoadProId(),
-    tripName: "Houston to Fresno Excavator Move",
+    tripName: "Lewis Center OH to Fresno CA Excavator Move",
     permitTypes: ["Oversized", "Overweight"],
     permitStartDate: "2026-05-10",
     contactName: "Michael Carter",
-    pickup:   { address: "1100 Port Terminal Rd", city: "Houston",  state: "TX", zip: "77029" },
-    delivery: { address: "4800 Industrial Way",   city: "Fresno",   state: "CA", zip: "93725" },
+    pickup:   { address: "7975 Holderman St", city: "Lewis Center", state: "OH", zip: "43035" },
+    delivery: { address: "5396 North Reese Avenue", city: "Fresno",  state: "CA", zip: "93722" },
     selectedTractorId: "T-104",
     selectedTrailerId: "RGN-55",
     loadDescription: "Komatsu Excavator PC490",
