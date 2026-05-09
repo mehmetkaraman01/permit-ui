@@ -25,6 +25,7 @@ import {
   Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -174,6 +175,8 @@ function NotificationBell() {
 function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { toast } = useToast();
   const [location] = useLocation();
+  const [senderName, setSenderName] = useState("");
+  const [senderEmail, setSenderEmail] = useState("");
   const [category, setCategory] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -202,13 +205,15 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
   }, [open]);
 
   async function handleSend() {
-    if (!category || !message.trim()) return;
+    if (!senderName.trim() || !senderEmail.trim() || !category || !message.trim()) return;
     setSubmitting(true);
     try {
       await emailjs.send(
         import.meta.env.VITE_EMAILJS_SERVICE_ID,
         import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
         {
+          sender_name: senderName,
+          sender_email: senderEmail,
           category,
           message,
           page: location || "/dashboard",
@@ -218,6 +223,8 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
         import.meta.env.VITE_EMAILJS_PUBLIC_KEY
       );
       onClose();
+      setSenderName("");
+      setSenderEmail("");
       setCategory("");
       setMessage("");
       setScreenshotUrl(null);
@@ -252,6 +259,26 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
         </DialogHeader>
 
         <div className="space-y-4 py-2">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-700">Your Name *</label>
+              <Input
+                value={senderName}
+                onChange={(e) => setSenderName(e.target.value)}
+                placeholder="Jane Smith"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-700">Your Email *</label>
+              <Input
+                type="email"
+                value={senderEmail}
+                onChange={(e) => setSenderEmail(e.target.value)}
+                placeholder="jane@company.com"
+              />
+            </div>
+          </div>
+
           <div className="space-y-2">
             <label className="text-sm font-medium text-slate-700">Category *</label>
             <Select value={category} onValueChange={setCategory}>
