@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
+import { useLoadScript, GoogleMap, DirectionsRenderer } from "@react-google-maps/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -1108,6 +1109,69 @@ function Step6() {
   );
 }
 
+// ─── Google Maps Route Component ─────────────────────────────────────────────
+
+const MAPS_LIBRARIES: ("places" | "geometry")[] = [];
+
+function RouteMap({ pickup, delivery }: {
+  pickup: { city: string; state: string };
+  delivery: { city: string; state: string };
+}) {
+  const { isLoaded } = useLoadScript({
+    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? "",
+    libraries: MAPS_LIBRARIES,
+  });
+  const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
+  const [routeError, setRouteError] = useState(false);
+
+  useEffect(() => {
+    if (!isLoaded || !pickup.city || !delivery.city) return;
+    setRouteError(false);
+    const svc = new google.maps.DirectionsService();
+    svc.route(
+      {
+        origin: `${pickup.city}, ${pickup.state}`,
+        destination: `${delivery.city}, ${delivery.state}`,
+        travelMode: google.maps.TravelMode.DRIVING,
+      },
+      (result, status) => {
+        if (status === "OK" && result) setDirections(result);
+        else setRouteError(true);
+      }
+    );
+  }, [isLoaded, pickup.city, pickup.state, delivery.city, delivery.state]);
+
+  if (!isLoaded) {
+    return (
+      <div className="h-full flex items-center justify-center text-slate-400 text-sm gap-2">
+        <div className="w-4 h-4 rounded-full border-2 border-blue-400 border-t-transparent animate-spin" />
+        Loading map…
+      </div>
+    );
+  }
+
+  return (
+    <GoogleMap
+      mapContainerStyle={{ width: "100%", height: "100%" }}
+      zoom={5}
+      center={{ lat: 32, lng: -100 }}
+      options={{
+        zoomControl: true,
+        streetViewControl: false,
+        mapTypeControl: false,
+        fullscreenControl: false,
+      }}
+    >
+      {directions && <DirectionsRenderer directions={directions} />}
+      {routeError && (
+        <div className="absolute inset-0 flex items-center justify-center bg-white/60">
+          <p className="text-xs text-slate-500">Could not load route — check city names in Step 2</p>
+        </div>
+      )}
+    </GoogleMap>
+  );
+}
+
 // ─── Step 7: State Information ────────────────────────────────────────────────
 
 function Step7({ formData, update }: { formData: FormData; update: (p: Partial<FormData>) => void }) {
@@ -1176,34 +1240,11 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
           )}
         </div>
 
-        {/* Map placeholder */}
+        {/* Google Maps Route */}
         <div className="space-y-3">
           <h3 className="text-sm font-semibold text-slate-700">Pickup to Delivery Route Preview</h3>
-          <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 relative" style={{ height: "220px" }}>
-            <svg className="absolute inset-0 w-full h-full" viewBox="0 0 400 220" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <pattern id="grid7" width="20" height="20" patternUnits="userSpaceOnUse">
-                  <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e2e8f0" strokeWidth="0.5" />
-                </pattern>
-              </defs>
-              <rect width="400" height="220" fill="url(#grid7)" />
-              <path d="M 80 160 Q 200 80 330 55" stroke="#3b82f6" strokeWidth="3" fill="none" strokeDasharray="8,4" opacity="0.7" />
-            </svg>
-            {/* Pickup marker */}
-            <div className="absolute" style={{ left: "16%", top: "62%" }}>
-              <div className="w-8 h-8 rounded-full bg-emerald-500 border-2 border-white shadow-md flex items-center justify-center text-white font-bold text-xs">A</div>
-              <div className="absolute top-9 left-1/2 -translate-x-1/2 whitespace-nowrap bg-white/90 rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-700 shadow">
-                {formData.pickup.city}, {formData.pickup.state}
-              </div>
-            </div>
-            {/* Delivery marker */}
-            <div className="absolute" style={{ right: "15%", top: "18%" }}>
-              <div className="w-8 h-8 rounded-full bg-red-500 border-2 border-white shadow-md flex items-center justify-center text-white font-bold text-xs">B</div>
-              <div className="absolute top-9 left-1/2 -translate-x-1/2 whitespace-nowrap bg-white/90 rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-700 shadow">
-                {formData.delivery.city}, {formData.delivery.state}
-              </div>
-            </div>
-            <div className="absolute bottom-2 right-3 text-[9px] text-slate-400 bg-white/70 rounded px-1.5 py-0.5">Map preview · No API key required</div>
+          <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 relative" style={{ height: "260px" }}>
+            <RouteMap pickup={formData.pickup} delivery={formData.delivery} />
           </div>
         </div>
       </div>
