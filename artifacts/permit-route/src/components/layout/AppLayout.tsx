@@ -195,39 +195,22 @@ async function uploadToImgbb(dataUrl: string): Promise<string | null> {
   }
 }
 
-function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+function SupportFormModal({
+  open,
+  onClose,
+  screenshotDataUrl,
+  screenshotLoading,
+}: {
+  open: boolean;
+  onClose: () => void;
+  screenshotDataUrl: string | null;
+  screenshotLoading: boolean;
+}) {
   const { toast } = useToast();
   const [location] = useLocation();
   const [category, setCategory] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | null>(null);
-  const [screenshotLoading, setScreenshotLoading] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    setScreenshotLoading(true);
-    setScreenshotDataUrl(null);
-    // Give the modal time to render before capturing, and skip cross-origin iframes
-    setTimeout(() => {
-      console.log("[screenshot] starting html-to-image capture");
-      toJpeg(document.body, {
-        quality: 0.65,
-        pixelRatio: 0.5,
-        skipFonts: true,
-        filter: (node) => node.nodeName !== "IFRAME",
-      })
-        .then((dataUrl) => {
-          console.log("[screenshot] dataUrl length:", dataUrl.length);
-          setScreenshotDataUrl(dataUrl);
-        })
-        .catch((err) => {
-          console.error("[screenshot] html-to-image error:", err);
-          setScreenshotDataUrl(null);
-        })
-        .finally(() => setScreenshotLoading(false));
-    }, 300);
-  }, [open]);
 
   async function handleSend() {
     if (!category || !message.trim()) return;
@@ -402,6 +385,25 @@ export function AppLayout({ children }: AppLayoutProps) {
   const [location] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | null>(null);
+  const [screenshotLoading, setScreenshotLoading] = useState(false);
+
+  function handleOpenSupport() {
+    setScreenshotDataUrl(null);
+    setScreenshotLoading(true);
+    toJpeg(document.body, {
+      quality: 0.65,
+      pixelRatio: 0.5,
+      skipFonts: true,
+      filter: (node) => node.nodeName !== "IFRAME",
+    })
+      .then((dataUrl) => setScreenshotDataUrl(dataUrl))
+      .catch(() => setScreenshotDataUrl(null))
+      .finally(() => {
+        setScreenshotLoading(false);
+        setSupportOpen(true);
+      });
+  }
 
   const NavLinks = ({ onClick }: { onClick?: () => void }) => (
     <nav className="space-y-1 mt-4 flex-1">
@@ -453,7 +455,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           </div>
           <div className="flex items-center gap-1">
             <NotificationBell />
-            <SupportButton onClick={() => setSupportOpen(true)} />
+            <SupportButton onClick={handleOpenSupport} />
           </div>
         </div>
         <div className="flex-1 overflow-y-auto py-4">
@@ -482,7 +484,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             <span className="text-white font-bold tracking-tight">PermitRoute AI</span>
           </div>
           <div className="flex items-center gap-1">
-            <SupportButton onClick={() => setSupportOpen(true)} />
+            <SupportButton onClick={handleOpenSupport} />
             <NotificationBell />
             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
               <SheetTrigger asChild>
@@ -507,7 +509,12 @@ export function AppLayout({ children }: AppLayoutProps) {
         </main>
       </div>
 
-      <SupportFormModal open={supportOpen} onClose={() => setSupportOpen(false)} />
+      <SupportFormModal
+        open={supportOpen}
+        onClose={() => setSupportOpen(false)}
+        screenshotDataUrl={screenshotDataUrl}
+        screenshotLoading={screenshotLoading}
+      />
     </div>
   );
 }
