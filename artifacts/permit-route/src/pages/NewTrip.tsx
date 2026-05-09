@@ -47,6 +47,7 @@ interface FormData {
   selectedStates: string[];
   statePermitDates: Record<string, string>;
   stateRouteInputs: Record<string, string>;
+  permitRequested: Record<string, boolean>;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -91,6 +92,48 @@ const STATE_ABBR: Record<string, string> = {
 };
 const ALL_STATE_NAMES = Object.keys(STATE_ABBR).sort();
 const ROUTE_PALETTE = ["#2563eb", "#dc2626", "#16a34a", "#d97706"];
+
+const RPA_STATES = new Set(["TX", "CA"]);
+
+const ROUTE_TEXT_BY_STATE: Record<string, (from: string, to: string) => string> = {
+  AL: () => "I-20 W / I-59 W through Alabama",
+  AR: () => "I-40 W through Little Rock, AR",
+  AZ: () => "I-10 W through Tucson and Phoenix, AZ toward California",
+  CA: (_, to) => `I-10 W into CA, then CA-99 N toward ${to}`,
+  CO: () => "I-70 W through Denver and Grand Junction, CO",
+  GA: () => "I-20 W through Atlanta, GA",
+  IA: () => "I-80 W across Iowa",
+  ID: () => "I-84 W through Boise, ID",
+  IL: () => "I-70 W / I-55 through Illinois",
+  IN: () => "I-70 W through Indianapolis, IN",
+  KS: () => "I-70 W across Kansas",
+  KY: () => "I-64 W through Kentucky",
+  LA: () => "I-10 W through Baton Rouge, LA",
+  MO: () => "I-70 W through St. Louis and Kansas City, MO",
+  MS: () => "I-20 W through Jackson, MS",
+  MT: () => "I-90 W through Montana",
+  NE: () => "I-80 W across Nebraska",
+  NM: () => "I-10 W through Las Cruces and Deming, NM",
+  NV: () => "I-15 N / US-93 through Nevada",
+  NY: () => "I-90 W across New York",
+  OH: (from) => `I-70 W from ${from}, OH toward Indiana`,
+  OK: () => "I-40 W across Oklahoma",
+  OR: (_, to) => `I-84 W through Oregon toward ${to}`,
+  PA: () => "I-76 W / I-70 W through Pennsylvania",
+  SD: () => "I-90 W through South Dakota",
+  TN: () => "I-40 W through Nashville and Memphis, TN",
+  TX: (from) => `I-10 W from ${from}, TX through San Antonio to El Paso`,
+  UT: () => "I-70 W / I-15 S through Utah",
+  VA: () => "I-81 S / I-64 W through Virginia",
+  WA: (_, to) => `I-5 S from Washington toward ${to}`,
+  WI: () => "I-90 W through Wisconsin",
+  WY: () => "I-80 W through Wyoming",
+};
+
+function getDefaultRouteText(abbr: string, pickupCity: string, deliveryCity: string): string {
+  const fn = ROUTE_TEXT_BY_STATE[abbr];
+  return fn ? fn(pickupCity, deliveryCity) : `Route through ${abbr}`;
+}
 
 const STEPS = [
   { id: 1, title: "Trip Info",          icon: Info },
@@ -494,6 +537,7 @@ export default function NewTrip() {
     selectedStates: [],
     statePermitDates: {},
     stateRouteInputs: {},
+    permitRequested: {},
   });
 
   const update = (patch: Partial<FormData>) => setFormData((prev) => ({ ...prev, ...patch }));
@@ -578,7 +622,7 @@ export default function NewTrip() {
           {currentStep === 5 && <Step5 formData={formData} update={update} />}
           {currentStep === 6 && <Step6 />}
           {currentStep === 7 && <Step7 formData={formData} update={update} />}
-          {currentStep === 8 && <Step8 />}
+          {currentStep === 8 && <Step8 formData={formData} />}
           {currentStep === 9 && <Step9 formData={formData} />}
         </CardContent>
 
@@ -587,7 +631,16 @@ export default function NewTrip() {
             <ChevronLeft className="w-4 h-4" /> Back
           </Button>
           {currentStep < 9 ? (
-            <Button onClick={nextStep} className="gap-2">
+            <Button
+              onClick={nextStep}
+              className="gap-2"
+              disabled={
+                currentStep === 7 && (
+                  formData.selectedStates.length === 0 ||
+                  !formData.selectedStates.some((s) => formData.permitRequested[s])
+                )
+              }
+            >
               Next Step <ChevronRight className="w-4 h-4" />
             </Button>
           ) : (
@@ -1298,20 +1351,39 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const removeState = (state: string) =>
-    update({ selectedStates: formData.selectedStates.filter((s) => s !== state) });
+  const removeState = (state: string) => {
+    const newPermitRequested = { ...formData.permitRequested };
+    delete newPermitRequested[state];
+    update({
+      selectedStates: formData.selectedStates.filter((s) => s !== state),
+      permitRequested: newPermitRequested,
+    });
+  };
 
   const addState = (state: string) => {
     if (formData.selectedStates.includes(state)) return;
-    update({ selectedStates: [...formData.selectedStates, state] });
+    const abbr = STATE_ABBR[state] ?? state;
+    update({
+      selectedStates: [...formData.selectedStates, state],
+      permitRequested: { ...formData.permitRequested, [state]: true },
+      stateRouteInputs: {
+        ...formData.stateRouteInputs,
+        [state]: formData.stateRouteInputs[state] ?? getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city),
+      },
+    });
     setAddQuery("");
     setAddOpen(false);
   };
 
-  const handleStatesDetected = (states: string[], summary: string) => {
+  const handleStatesDetected = (states: string[], _summary: string) => {
     const newRouteInputs = { ...formData.stateRouteInputs };
-    states.forEach((s) => { if (!newRouteInputs[s]) newRouteInputs[s] = `via ${summary}`; });
-    update({ selectedStates: states, stateRouteInputs: newRouteInputs });
+    const newPermitRequested = { ...formData.permitRequested };
+    states.forEach((s) => {
+      const abbr = STATE_ABBR[s] ?? s;
+      if (!newRouteInputs[s]) newRouteInputs[s] = getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city);
+      if (newPermitRequested[s] === undefined) newPermitRequested[s] = true;
+    });
+    update({ selectedStates: states, stateRouteInputs: newRouteInputs, permitRequested: newPermitRequested });
   };
 
   const setPermitDate = (state: string, val: string) =>
@@ -1320,11 +1392,16 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
   const setRouteInput = (state: string, val: string) =>
     update({ stateRouteInputs: { ...formData.stateRouteInputs, [state]: val } });
 
+  const togglePermitRequested = (state: string, checked: boolean) =>
+    update({ permitRequested: { ...formData.permitRequested, [state]: checked } });
+
+  const anyPermitRequested = formData.selectedStates.some((s) => formData.permitRequested[s]);
+
   return (
     <div className="space-y-6 max-w-4xl animate-in fade-in slide-in-from-bottom-4">
       <div>
         <h2 className="text-xl font-semibold mb-1">State Information</h2>
-        <p className="text-slate-500 text-sm">Pick a route — states are auto-detected. You can add or remove states manually.</p>
+        <p className="text-slate-500 text-sm">Pick a route — states are auto-detected in travel order. Check "Get Permit?" for each state you need filed.</p>
       </div>
 
       {/* Full-width map */}
@@ -1337,24 +1414,22 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
             onStatesDetected={handleStatesDetected}
           />
         </div>
-        <p className="text-xs text-slate-400">Click a route badge or a line on the map to switch routes. States update automatically.</p>
+        <p className="text-xs text-slate-400">Click a route badge or a line on the map to switch routes. States update automatically in travel order.</p>
       </div>
 
-      {/* States chips + Add */}
+      {/* States chips */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-700">States Requiring Permits</h3>
-          {formData.selectedStates.length === 0 && (
-            <p className="text-sm text-red-600 flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5" /> At least one state required
-            </p>
-          )}
-        </div>
+        <h3 className="text-sm font-semibold text-slate-700">Route States (in travel order)</h3>
         <div className="flex flex-wrap gap-2 min-h-[44px] p-2.5 border border-slate-200 rounded-lg bg-slate-50 items-center">
           {formData.selectedStates.map((state) => (
-            <span key={state} className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-600 text-white rounded-full text-xs font-medium">
+            <span
+              key={state}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
+                formData.permitRequested[state] ? "bg-blue-600 text-white" : "bg-slate-300 text-slate-600"
+              }`}
+            >
               {STATE_ABBR[state] ?? state}
-              <button onClick={() => removeState(state)} className="hover:bg-blue-700 rounded-full p-0.5 transition-colors">
+              <button onClick={() => removeState(state)} className="hover:opacity-70 rounded-full p-0.5 transition-opacity">
                 <X className="w-3 h-3" />
               </button>
             </span>
@@ -1397,47 +1472,97 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
         </div>
       </div>
 
+      {/* Validation errors */}
+      {formData.selectedStates.length === 0 && (
+        <p className="text-sm text-red-600 flex items-center gap-1.5">
+          <AlertTriangle className="w-3.5 h-3.5" /> At least one route state is required.
+        </p>
+      )}
+      {formData.selectedStates.length > 0 && !anyPermitRequested && (
+        <p className="text-sm text-red-600 flex items-center gap-1.5">
+          <AlertTriangle className="w-3.5 h-3.5" /> Select at least one state to request a permit.
+        </p>
+      )}
+
       {/* State route table */}
       {formData.selectedStates.length > 0 && (
         <div className="space-y-3">
           <h3 className="text-sm font-semibold text-slate-700">State Route Details</h3>
-          <div className="overflow-hidden border border-slate-200 rounded-lg">
+          <div className="overflow-x-auto border border-slate-200 rounded-lg">
             <Table>
               <TableHeader className="bg-slate-50">
                 <TableRow>
-                  <TableHead className="font-semibold text-slate-900 w-10">Sel.</TableHead>
+                  <TableHead className="font-semibold text-slate-900 w-28">Get Permit?</TableHead>
+                  <TableHead className="font-semibold text-slate-900 w-10 text-center">#</TableHead>
                   <TableHead className="font-semibold text-slate-900">State</TableHead>
                   <TableHead className="font-semibold text-slate-900">Permit Date</TableHead>
                   <TableHead className="font-semibold text-slate-900">Requested Route</TableHead>
-                  <TableHead className="font-semibold text-slate-900 w-24">Filing Needed</TableHead>
+                  <TableHead className="font-semibold text-slate-900 w-40">Filing Method</TableHead>
                   <TableHead className="font-semibold text-slate-900">Notes</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {formData.selectedStates.map((state) => (
-                  <TableRow key={state}>
-                    <TableCell><CheckCircle2 className="w-4 h-4 text-emerald-500" /></TableCell>
-                    <TableCell><Badge className="bg-blue-600 text-white">{STATE_ABBR[state] ?? state}</Badge></TableCell>
-                    <TableCell>
-                      <Input
-                        type="date"
-                        className="h-8 text-sm w-36"
-                        value={formData.statePermitDates[state] ?? ""}
-                        onChange={(e) => setPermitDate(state, e.target.value)}
-                      />
-                    </TableCell>
-                    <TableCell className="max-w-[260px]">
-                      <Input
-                        className="h-8 text-sm"
-                        value={formData.stateRouteInputs[state] ?? ""}
-                        onChange={(e) => setRouteInput(state, e.target.value)}
-                        placeholder="Enter requested route…"
-                      />
-                    </TableCell>
-                    <TableCell><Badge variant="outline" className="text-orange-700 border-orange-300 text-xs">Yes</Badge></TableCell>
-                    <TableCell className="text-xs text-slate-500">RPA filing if no annual permit</TableCell>
-                  </TableRow>
-                ))}
+                {formData.selectedStates.map((state, idx) => {
+                  const abbr = STATE_ABBR[state] ?? state;
+                  const requested = !!formData.permitRequested[state];
+                  const rpaSupported = RPA_STATES.has(abbr);
+                  return (
+                    <TableRow key={state} className={!requested ? "bg-slate-50/60 opacity-70" : ""}>
+                      <TableCell>
+                        <label className="flex items-center gap-2 cursor-pointer select-none">
+                          <Checkbox
+                            checked={requested}
+                            onCheckedChange={(v) => togglePermitRequested(state, !!v)}
+                          />
+                          <span className={`text-xs font-medium ${requested ? "text-emerald-700" : "text-slate-400"}`}>
+                            {requested ? "Yes" : "No"}
+                          </span>
+                        </label>
+                      </TableCell>
+                      <TableCell className="text-center text-slate-500 font-medium text-sm">{idx + 1}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Badge className="bg-blue-600 text-white shrink-0">{abbr}</Badge>
+                          <span className="text-xs text-slate-500 hidden sm:block">{state}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          type="date"
+                          className="h-8 text-sm w-36"
+                          value={formData.statePermitDates[state] ?? ""}
+                          onChange={(e) => setPermitDate(state, e.target.value)}
+                          disabled={!requested}
+                        />
+                      </TableCell>
+                      <TableCell className="max-w-[240px]">
+                        <Input
+                          className="h-8 text-sm"
+                          value={formData.stateRouteInputs[state] ?? ""}
+                          onChange={(e) => setRouteInput(state, e.target.value)}
+                          placeholder="Enter requested route…"
+                          disabled={!requested}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        {!requested ? (
+                          <span className="text-xs text-slate-400 italic">No permit requested</span>
+                        ) : rpaSupported ? (
+                          <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-medium">RPA Supported</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-slate-600 border-slate-300 text-xs">Manual / Future Automation</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs text-slate-500">
+                        {!requested
+                          ? "No permit requested"
+                          : rpaSupported
+                          ? "RPA filing if no annual permit"
+                          : "Manual filing required"}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
@@ -1449,63 +1574,126 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
 
 // ─── Step 8: Coverage Check ───────────────────────────────────────────────────
 
-function Step8() {
+function Step8({ formData }: { formData: FormData }) {
+  const requestedStates = formData.selectedStates.filter((s) => formData.permitRequested[s]);
+  const notRequestedStates = formData.selectedStates.filter((s) => !formData.permitRequested[s]);
+
+  type CoverageInfo = {
+    permit: string; truckMatch: boolean; trailerMatch: boolean;
+    status: string; color: string; action: string;
+  };
+
+  function getCoverageInfo(state: string): CoverageInfo | null {
+    const abbr = STATE_ABBR[state] ?? state;
+    if (abbr === "TX") return { permit: "TX-ANN-88421", truckMatch: true, trailerMatch: true, status: "Covered", color: "purple", action: "No new filing" };
+    if (abbr === "CA") return { permit: "CA-ANN-44192", truckMatch: true, trailerMatch: false, status: "Trailer Mismatch", color: "orange", action: "Create RPA filing" };
+    return null;
+  }
+
   return (
     <div className="space-y-6 max-w-4xl animate-in fade-in slide-in-from-bottom-4">
       <div>
         <h2 className="text-xl font-semibold mb-1">Permit Coverage Check</h2>
-        <p className="text-slate-500 text-sm">Evaluating trip parameters against active annual permits.</p>
+        <p className="text-slate-500 text-sm">Evaluating trip parameters against active annual permits for selected states.</p>
       </div>
 
-      <div className="overflow-hidden border border-slate-200 rounded-lg shadow-sm">
-        <Table>
-          <TableHeader className="bg-slate-50">
-            <TableRow>
-              <TableHead className="font-semibold text-slate-900 w-16">State</TableHead>
-              <TableHead className="font-semibold text-slate-900">Annual Permit</TableHead>
-              <TableHead className="font-semibold text-slate-900">Truck Match</TableHead>
-              <TableHead className="font-semibold text-slate-900">Trailer Match</TableHead>
-              <TableHead className="font-semibold text-slate-900">Coverage</TableHead>
-              <TableHead className="font-semibold text-slate-900 text-right">Action</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow>
-              <TableCell><Badge variant="outline" className="font-bold">TX</Badge></TableCell>
-              <TableCell className="font-medium text-slate-900">TX-ANN-88421</TableCell>
-              <TableCell><span className="text-emerald-600 font-medium flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Yes — T-104</span></TableCell>
-              <TableCell><span className="text-emerald-600 font-medium flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Yes — RGN-55</span></TableCell>
-              <TableCell><StatusBadge status="Covered" color="purple" /></TableCell>
-              <TableCell className="text-right text-sm text-slate-600">No new filing</TableCell>
-            </TableRow>
-            <TableRow className="bg-orange-50/30">
-              <TableCell><Badge variant="outline" className="font-bold">CA</Badge></TableCell>
-              <TableCell className="font-medium text-slate-900">CA-ANN-44192</TableCell>
-              <TableCell><span className="text-emerald-600 font-medium flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Yes — T-104</span></TableCell>
-              <TableCell><span className="text-red-600 font-medium flex items-center gap-1 text-xs"><Info className="w-3 h-3" /> No (expects STEP-48)</span></TableCell>
-              <TableCell><StatusBadge status="Trailer Mismatch" color="orange" /></TableCell>
-              <TableCell className="text-right text-sm font-semibold text-primary">Create RPA filing</TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
-      </div>
+      {requestedStates.length === 0 ? (
+        <div className="p-10 text-center text-slate-400 border border-slate-200 rounded-lg">
+          <p className="text-sm">No states selected for permit filing. Go back to Step 7 and check "Get Permit?" for at least one state.</p>
+        </div>
+      ) : (
+        <>
+          <div className="overflow-x-auto border border-slate-200 rounded-lg shadow-sm">
+            <Table>
+              <TableHeader className="bg-slate-50">
+                <TableRow>
+                  <TableHead className="font-semibold text-slate-900 w-16">State</TableHead>
+                  <TableHead className="font-semibold text-slate-900">Annual Permit</TableHead>
+                  <TableHead className="font-semibold text-slate-900">Truck Match</TableHead>
+                  <TableHead className="font-semibold text-slate-900">Trailer Match</TableHead>
+                  <TableHead className="font-semibold text-slate-900">Coverage</TableHead>
+                  <TableHead className="font-semibold text-slate-900 text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {requestedStates.map((state) => {
+                  const abbr = STATE_ABBR[state] ?? state;
+                  const info = getCoverageInfo(state);
+                  if (!info) {
+                    return (
+                      <TableRow key={state}>
+                        <TableCell><Badge variant="outline" className="font-bold">{abbr}</Badge></TableCell>
+                        <TableCell className="text-slate-400 text-sm italic">No annual permit on file</TableCell>
+                        <TableCell className="text-slate-400 text-sm">—</TableCell>
+                        <TableCell className="text-slate-400 text-sm">—</TableCell>
+                        <TableCell><StatusBadge status="No Automation Yet" color="gray" /></TableCell>
+                        <TableCell className="text-right text-sm text-slate-500">Manual / Future Automation</TableCell>
+                      </TableRow>
+                    );
+                  }
+                  return (
+                    <TableRow key={state} className={info.color === "orange" ? "bg-orange-50/30" : ""}>
+                      <TableCell><Badge variant="outline" className="font-bold">{abbr}</Badge></TableCell>
+                      <TableCell className="font-medium text-slate-900">{info.permit}</TableCell>
+                      <TableCell>
+                        <span className="text-emerald-600 font-medium flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> Yes — T-104
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {info.trailerMatch ? (
+                          <span className="text-emerald-600 font-medium flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Yes — RGN-55</span>
+                        ) : (
+                          <span className="text-red-600 font-medium flex items-center gap-1 text-xs"><Info className="w-3 h-3" /> No (expects STEP-48)</span>
+                        )}
+                      </TableCell>
+                      <TableCell><StatusBadge status={info.status} color={info.color} /></TableCell>
+                      <TableCell className="text-right text-sm font-semibold text-primary">{info.action}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="border-purple-200 bg-purple-50 shadow-sm">
-          <CardContent className="p-4">
-            <h4 className="font-semibold text-purple-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Texas — Covered</h4>
-            <p className="text-sm text-purple-800 mb-3">Truck T-104 and trailer RGN-55 match annual permit TX-ANN-88421. Dimensions are within limits.</p>
-            <Badge variant="outline" className="bg-white border-purple-200 text-purple-700">No duplicate Texas filing.</Badge>
-          </CardContent>
-        </Card>
-        <Card className="border-orange-200 bg-orange-50 shadow-sm">
-          <CardContent className="p-4">
-            <h4 className="font-semibold text-orange-900 mb-2 flex items-center gap-2"><Info className="w-4 h-4" /> California — Filing Required</h4>
-            <p className="text-sm text-orange-800 mb-3">CA permit CA-ANN-44192 expects trailer STEP-48, but RGN-55 is selected. New CA filing required.</p>
-            <Badge variant="outline" className="bg-white border-orange-200 text-orange-700">California RPA job created after submit.</Badge>
-          </CardContent>
-        </Card>
-      </div>
+          {/* Detail cards for RPA states only */}
+          {(requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "TX") || requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "CA")) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "TX") && (
+                <Card className="border-purple-200 bg-purple-50 shadow-sm">
+                  <CardContent className="p-4">
+                    <h4 className="font-semibold text-purple-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Texas — Covered</h4>
+                    <p className="text-sm text-purple-800 mb-3">Truck T-104 and trailer RGN-55 match annual permit TX-ANN-88421. Dimensions within limits.</p>
+                    <Badge variant="outline" className="bg-white border-purple-200 text-purple-700">No duplicate Texas filing.</Badge>
+                  </CardContent>
+                </Card>
+              )}
+              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "CA") && (
+                <Card className="border-orange-200 bg-orange-50 shadow-sm">
+                  <CardContent className="p-4">
+                    <h4 className="font-semibold text-orange-900 mb-2 flex items-center gap-2"><Info className="w-4 h-4" /> California — Filing Required</h4>
+                    <p className="text-sm text-orange-800 mb-3">CA permit CA-ANN-44192 expects trailer STEP-48, but RGN-55 is selected. New CA filing required.</p>
+                    <Badge variant="outline" className="bg-white border-orange-200 text-orange-700">California RPA job created after submit.</Badge>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* States with no permit requested */}
+      {notRequestedStates.length > 0 && (
+        <div className="p-4 border border-slate-200 rounded-lg bg-slate-50 space-y-2">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Route passes through — no permit requested</p>
+          {notRequestedStates.map((state) => (
+            <div key={state} className="flex items-center gap-2 text-sm text-slate-500">
+              <span className="font-mono text-xs bg-slate-200 rounded px-1.5 py-0.5 shrink-0">{STATE_ABBR[state] ?? state}</span>
+              Route passes through this state, but no permit was requested.
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -1564,19 +1752,33 @@ function Step9({ formData }: { formData: FormData }) {
           </div>
         </div>
 
-        {/* Selected states */}
+        {/* Route states */}
         <div className="space-y-3">
-          <h3 className="font-semibold text-slate-900 border-b pb-2">States & Routes</h3>
-          <div className="space-y-2 text-sm">
+          <h3 className="font-semibold text-slate-900 border-b pb-2">Route States</h3>
+          <div className="space-y-1.5 text-sm">
             {formData.selectedStates.length === 0 ? (
-              <p className="text-slate-400 italic">No states selected.</p>
+              <p className="text-slate-400 italic">No states on route.</p>
             ) : (
-              formData.selectedStates.map((state) => (
-                <div key={state} className="flex justify-between">
-                  <span className="text-slate-500">{STATE_ABBR[state] ?? state}:</span>
-                  <span className="font-medium text-right text-xs max-w-[180px] text-right leading-tight">{formData.stateRouteInputs[state] || "TBD"}</span>
-                </div>
-              ))
+              formData.selectedStates.map((state, idx) => {
+                const abbr = STATE_ABBR[state] ?? state;
+                const requested = !!formData.permitRequested[state];
+                const rpaSupported = RPA_STATES.has(abbr);
+                return (
+                  <div key={state} className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-slate-400 text-xs w-4">{idx + 1}.</span>
+                      <Badge className="bg-blue-600 text-white text-xs">{abbr}</Badge>
+                    </div>
+                    <span className={`text-xs text-right leading-tight ${requested ? "font-medium text-slate-700" : "text-slate-400 italic"}`}>
+                      {requested
+                        ? rpaSupported
+                          ? "Permit Requested — RPA Supported"
+                          : "Permit Requested — Manual Filing"
+                        : "No Permit Requested"}
+                    </span>
+                  </div>
+                );
+              })
             )}
           </div>
         </div>
@@ -1596,22 +1798,58 @@ function Step9({ formData }: { formData: FormData }) {
       {/* Execution plan */}
       <div className="pt-4 border-t border-slate-200">
         <h3 className="font-semibold text-slate-900 mb-3">Filing Execution Plan</h3>
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
-            <div className="flex items-center gap-3">
-              <Badge variant="outline" className="font-bold">TX</Badge>
-              <span className="font-medium text-slate-700">Texas Permit</span>
-            </div>
-            <StatusBadge status="Covered by Annual Permit — No RPA job" color="purple" />
+        {formData.selectedStates.length === 0 ? (
+          <p className="text-slate-400 text-sm italic">No route states — go back to Step 7.</p>
+        ) : (
+          <div className="space-y-2">
+            {formData.selectedStates.map((state) => {
+              const abbr = STATE_ABBR[state] ?? state;
+              const requested = !!formData.permitRequested[state];
+              if (!requested) {
+                return (
+                  <div key={state} className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg opacity-60">
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline" className="font-bold text-slate-400">{abbr}</Badge>
+                      <span className="text-sm text-slate-400">{state}</span>
+                    </div>
+                    <StatusBadge status="No Permit Requested" color="gray" />
+                  </div>
+                );
+              }
+              if (abbr === "TX") {
+                return (
+                  <div key={state} className="flex items-center justify-between p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline" className="font-bold">TX</Badge>
+                      <span className="font-medium text-slate-700">Texas Permit</span>
+                    </div>
+                    <StatusBadge status="Covered by Annual Permit — No RPA job" color="purple" />
+                  </div>
+                );
+              }
+              if (abbr === "CA") {
+                return (
+                  <div key={state} className="flex items-center justify-between p-3 bg-orange-50 border border-orange-200 rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline" className="font-bold">CA</Badge>
+                      <span className="font-medium text-slate-700">California Permit</span>
+                    </div>
+                    <StatusBadge status="Trailer Mismatch — Create RPA job" color="orange" />
+                  </div>
+                );
+              }
+              return (
+                <div key={state} className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <Badge variant="outline" className="font-bold">{abbr}</Badge>
+                    <span className="font-medium text-slate-700">{state} Permit</span>
+                  </div>
+                  <StatusBadge status="Manual Filing Required" color="gray" />
+                </div>
+              );
+            })}
           </div>
-          <div className="flex items-center justify-between p-3 bg-orange-50 border border-orange-200 rounded-lg">
-            <div className="flex items-center gap-3">
-              <Badge variant="outline" className="font-bold">CA</Badge>
-              <span className="font-medium text-slate-700">California Permit</span>
-            </div>
-            <StatusBadge status="Trailer Mismatch — Create RPA job" color="orange" />
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

@@ -1,0 +1,262 @@
+Use this prompt in Replit Agent:
+
+```text
+You are a senior frontend engineer.
+
+I already have an existing PermitRoute AI React/Tailwind prototype. Do NOT rebuild the app. Do NOT remove or redesign existing features. Only fix the State Route Table behavior and Review & Submit state summary logic described below.
+
+Keep all existing UI, styling, navigation, fake data, wizard steps, annual permit logic, RPA logic, equipment logic, support form, and map preview.
+
+Problem:
+The State Information tab is not working correctly.
+
+Required fixes:
+
+1. State Route Table must show ALL states along the route, in travel order
+
+When Pickup and Delivery addresses produce a route, the State Route Table should include every state crossed by that route, not only TX and CA.
+
+Example:
+Pickup: Houston, TX
+Delivery: Fresno, CA
+
+Expected ordered states:
+TX → NM → AZ → CA
+
+The table should show rows in this exact travel order:
+
+1. Texas
+2. New Mexico
+3. Arizona
+4. California
+
+Do not alphabetically sort the states.
+Do not randomly reorder them.
+Preserve route travel order.
+
+2. Each state row must have an enabled checkbox
+
+The first column should be a checkbox.
+
+Purpose:
+User can decide whether they want the system to get a permit for that state.
+
+Column label:
+“Get Permit?”
+
+Behavior:
+- Checkbox should be enabled/editable.
+- User can check or uncheck any state.
+- By default, all route states may be checked, or TX/CA can be checked by default, but user must be able to change it.
+- If user unchecks a state, that state remains visible in the table but is marked as “No Permit Requested.”
+- Do not remove unchecked states from the table.
+
+Example table:
+
+| Get Permit? | Order | State | Date Entered | Requested Route | Filing Needed | Notes |
+|---|---:|---|---|---|---|---|
+| checked | 1 | Texas | May 10, 2026 | I-10 W from Houston to El Paso | Yes | Permit requested |
+| checked | 2 | New Mexico | May 10, 2026 | I-10 W through Las Cruces | Yes | Permit requested |
+| checked | 3 | Arizona | May 11, 2026 | I-10 W through Tucson/Phoenix | Yes | Permit requested |
+| checked | 4 | California | May 12, 2026 | I-10 W, CA-99 N to Fresno | Yes | Permit requested |
+
+If New Mexico is unchecked:
+
+| unchecked | 2 | New Mexico | May 10, 2026 | I-10 W through Las Cruces | No | No permit requested |
+
+3. Fix deduplicated state issue
+
+Current issue:
+When I select route or states, deduplicated states are being populated incorrectly or only unique selected state names appear without preserving the real route table behavior.
+
+Required behavior:
+- Deduplication is okay only to prevent duplicate state rows.
+- Deduplication must NOT remove valid route states.
+- Deduplication must NOT collapse everything into only TX and CA.
+- Deduplication must preserve first appearance order from the route.
+
+Correct logic:
+- Start with ordered route segments.
+- Extract states in the order they appear.
+- Deduplicate by state code while preserving the first occurrence.
+- Build table rows from the ordered unique state list.
+
+Pseudo-code:
+
+const orderedSegments = routeSegmentsFromPickupToDelivery;
+
+const orderedStates = [];
+const seen = new Set();
+
+for each segment in orderedSegments:
+  if segment.stateCode is not in seen:
+      orderedStates.push(segment.stateCode);
+      seen.add(segment.stateCode);
+
+Then render orderedStates in the State Route Table.
+
+Example:
+Route segments:
+TX, TX, NM, NM, AZ, AZ, CA
+
+Output should be:
+TX, NM, AZ, CA
+
+Wrong output:
+TX, CA only
+or
+AZ, CA, NM, TX alphabetically
+or
+only checked states
+
+4. State Route Table should support routes beyond TX and CA
+
+Texas and California are MVP filing automation states, but the route table must show all states crossed.
+
+For states that do not yet have RPA automation, show:
+
+Filing Method:
+“Manual / Future Automation”
+
+or
+
+“Not Automated Yet”
+
+Example:
+TX = RPA Supported
+NM = Manual / Future Automation
+AZ = Manual / Future Automation
+CA = RPA Supported
+
+Do not hide non-TX/CA states.
+
+5. Requested Route field should populate for every state
+
+Each route state row should have a Requested Route field.
+
+For demo purposes, generate realistic fake high-level route text.
+
+Example for Houston, TX → Fresno, CA:
+
+Texas:
+I-10 W from Houston through San Antonio to El Paso
+
+New Mexico:
+I-10 W from Anthony through Las Cruces toward Arizona
+
+Arizona:
+I-10 W through Tucson and Phoenix toward California
+
+California:
+I-10 W into California, then CA-99 N toward Fresno
+
+If user changes Pickup/Delivery and no real route engine exists, use a fake route generator based on known demo examples.
+
+6. At least one state must be selected
+
+Validation rule:
+User must select at least one state checkbox before continuing from State Information tab.
+
+If all checkboxes are unchecked, show inline error:
+
+“Select at least one state to request a permit.”
+
+Do not allow Next if none selected.
+
+7. Permit Coverage Check should use selected states only
+
+The Permit Coverage Check step should only evaluate states where “Get Permit?” is checked.
+
+But it should also show a small read-only note for unselected route states:
+
+“Route passes through this state, but no permit was requested.”
+
+Example:
+If route states are TX, NM, AZ, CA and user selects only TX and CA:
+
+Permit Coverage Check should show:
+- TX: coverage check / annual permit logic
+- CA: coverage check / annual permit logic
+
+And optionally below:
+Not requested:
+- NM: route passes through state, no permit requested
+- AZ: route passes through state, no permit requested
+
+8. Review & Submit must show ALL route states
+
+At the end of the Review & Submit page, show all route states in order, not only TX and CA.
+
+Required review section:
+“Route States”
+
+Example:
+1. TX — Permit Requested — Covered by Annual Permit or RPA Filing Required
+2. NM — No Permit Requested
+3. AZ — No Permit Requested
+4. CA — Permit Requested — RPA Filing Required
+
+Important:
+Review page must include every route state from the State Route Table.
+
+It should not show only TX and CA.
+
+9. RPA jobs should only be created for selected states that support RPA
+
+For demo logic:
+- TX supports RPA
+- CA supports RPA
+- NM does not support RPA yet
+- AZ does not support RPA yet
+
+If user selects TX:
+Create TX RPA job unless annual permit covers it.
+
+If user selects CA:
+Create CA RPA job unless annual permit covers it.
+
+If user selects NM or AZ:
+Show “Manual / Future Automation” or “No RPA support yet.”
+Do not create fake RPA job unless current app already supports manual filing records.
+
+10. Do not change existing unrelated features
+
+Do not change:
+- dashboard layout
+- equipment combo boxes
+- add tractor/trailer modal
+- axle tab
+- dimensions tab
+- load information tab
+- support form
+- annual permit exact truck + trailer logic
+- RPA monitor screens
+- admin dashboard
+- documents page
+- AI route analysis page
+
+Only update State Information, Permit Coverage Check state filtering, and Review & Submit state summary.
+
+Acceptance Criteria:
+
+A. For Houston, TX to Fresno, CA, State Route Table shows:
+TX, NM, AZ, CA in that order.
+
+B. Each state has an enabled “Get Permit?” checkbox.
+
+C. User can deselect NM and AZ, but the rows remain visible.
+
+D. Permit Coverage Check evaluates only selected states.
+
+E. Review & Submit shows all route states, including unselected states.
+
+F. TX and CA still show RPA supported.
+
+G. NM and AZ show Manual / Future Automation or Not Automated Yet.
+
+H. Deduplication preserves route order.
+
+I. Existing app features remain unchanged.
+
+Please implement these fixes cleanly on top of the existing UI.
+```
