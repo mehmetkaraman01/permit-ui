@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import emailjs from "@emailjs/browser";
-import html2canvas from "html2canvas";
+import { toJpeg } from "html-to-image";
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard,
@@ -174,16 +174,23 @@ function NotificationBell() {
 
 async function uploadToImgbb(dataUrl: string): Promise<string | null> {
   const apiKey = import.meta.env.VITE_IMGBB_API_KEY;
+  console.log("[imgbb] API key present:", !!apiKey);
   if (!apiKey) return null;
   try {
     const base64 = dataUrl.split(",")[1];
-    const form = new FormData();
-    form.append("key", apiKey);
-    form.append("image", base64);
-    const res = await fetch("https://api.imgbb.com/1/upload", { method: "POST", body: form });
+    console.log("[imgbb] base64 length:", base64?.length ?? 0);
+    const params = new URLSearchParams();
+    params.append("key", apiKey);
+    params.append("image", base64);
+    const res = await fetch("https://api.imgbb.com/1/upload", {
+      method: "POST",
+      body: params,
+    });
     const data = await res.json();
+    console.log("[imgbb] response:", JSON.stringify(data).slice(0, 200));
     return data?.data?.url ?? null;
-  } catch {
+  } catch (err) {
+    console.error("[imgbb] upload error:", err);
     return null;
   }
 }
@@ -203,24 +210,21 @@ function SupportFormModal({ open, onClose }: { open: boolean; onClose: () => voi
     setScreenshotDataUrl(null);
     // Give the modal time to render before capturing, and skip cross-origin iframes
     setTimeout(() => {
-      html2canvas(document.body, {
-        scale: 0.5,
-        useCORS: true,
-        allowTaint: true,
-        logging: false,
-        ignoreElements: (el) => el.tagName === "IFRAME",
+      console.log("[screenshot] starting html-to-image capture");
+      toJpeg(document.body, {
+        quality: 0.65,
+        pixelRatio: 0.5,
+        skipFonts: true,
+        filter: (node) => node.nodeName !== "IFRAME",
       })
-        .then((canvas) => {
-          const resized = document.createElement("canvas");
-          const maxW = 900;
-          const ratio = Math.min(1, maxW / canvas.width);
-          resized.width = canvas.width * ratio;
-          resized.height = canvas.height * ratio;
-          const ctx = resized.getContext("2d");
-          if (ctx) ctx.drawImage(canvas, 0, 0, resized.width, resized.height);
-          setScreenshotDataUrl(resized.toDataURL("image/jpeg", 0.65));
+        .then((dataUrl) => {
+          console.log("[screenshot] dataUrl length:", dataUrl.length);
+          setScreenshotDataUrl(dataUrl);
         })
-        .catch(() => setScreenshotDataUrl(null))
+        .catch((err) => {
+          console.error("[screenshot] html-to-image error:", err);
+          setScreenshotDataUrl(null);
+        })
         .finally(() => setScreenshotLoading(false));
     }, 300);
   }, [open]);
