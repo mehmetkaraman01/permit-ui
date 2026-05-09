@@ -1169,21 +1169,31 @@ function RouteMap({ pickup, delivery, onStatesDetected }: {
         steps[steps.length - 1].end_location,
       ];
       const geocoder = new google.maps.Geocoder();
-      const stateMap = new Map<string, number>();
+      // Collect all (stateName, pointIndex) pairs across concurrent calls
+      const allEntries: { name: string; ptIdx: number }[] = [];
       await Promise.all(
-        points.map(async (loc, i) => {
+        points.map(async (loc, ptIdx) => {
           try {
             const { results } = await geocoder.geocode({ location: loc });
             for (const r of results) {
               const comp = r.address_components.find((c) =>
                 c.types.includes("administrative_area_level_1")
               );
-              if (comp && !stateMap.has(comp.long_name)) stateMap.set(comp.long_name, i);
+              if (comp) allEntries.push({ name: comp.long_name, ptIdx });
             }
           } catch {}
         })
       );
-      const states = [...stateMap.entries()].sort((a, b) => a[1] - b[1]).map(([s]) => s);
+      // Sort by point index, then deduplicate — first occurrence of each state wins
+      allEntries.sort((a, b) => a.ptIdx - b.ptIdx);
+      const seen = new Set<string>();
+      const states = allEntries
+        .filter(({ name }) => {
+          if (seen.has(name)) return false;
+          seen.add(name);
+          return true;
+        })
+        .map(({ name }) => name);
       onStatesDetected(states, route.summary);
     } finally {
       setDetecting(false);
