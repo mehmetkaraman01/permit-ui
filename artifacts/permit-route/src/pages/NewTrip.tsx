@@ -1217,12 +1217,15 @@ function RouteMap({ pickup, delivery, onStatesDetected }: {
     const myVersion = ++extractionVersion.current;
     setDetecting(true);
     try {
-      const steps = route.legs.flatMap((l) => l.steps);
-      // Sample densely — aim for ~50 points so short-transit states aren't skipped
-      const n = Math.max(1, Math.floor(steps.length / 50));
-      const points = [
-        ...steps.filter((_, i) => i % n === 0).map((s) => s.start_location),
-        steps[steps.length - 1].end_location,
+      // Use overview_path (encoded polyline — hundreds of evenly-spaced geographic
+      // points) instead of navigation steps. Steps are turn-by-turn instructions;
+      // a 300-mile straight interstate through TX/NM/AZ may be just 2–3 steps,
+      // causing those states to be missed entirely even with dense step sampling.
+      const path = route.overview_path;
+      const n = Math.max(1, Math.floor(path.length / 60));
+      const points: google.maps.LatLng[] = [
+        ...path.filter((_, i) => i % n === 0),
+        path[path.length - 1],
       ];
       const geocoder = new google.maps.Geocoder();
       const allEntries: { name: string; ptIdx: number }[] = [];
