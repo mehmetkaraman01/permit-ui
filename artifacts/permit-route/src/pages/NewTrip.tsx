@@ -1573,8 +1573,8 @@ function Step9({ formData }: { formData: FormData }) {
             ) : (
               formData.selectedStates.map((state) => (
                 <div key={state} className="flex justify-between">
-                  <span className="text-slate-500">{STATE_META[state]?.abbr ?? state}:</span>
-                  <span className="font-medium text-right text-xs max-w-[180px] text-right leading-tight">{STATE_META[state]?.route ?? "TBD"}</span>
+                  <span className="text-slate-500">{STATE_ABBR[state] ?? state}:</span>
+                  <span className="font-medium text-right text-xs max-w-[180px] text-right leading-tight">{formData.stateRouteInputs[state] || "TBD"}</span>
                 </div>
               ))
             )}
