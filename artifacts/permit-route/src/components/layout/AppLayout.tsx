@@ -174,11 +174,9 @@ function NotificationBell() {
 
 async function uploadToImgbb(dataUrl: string): Promise<string | null> {
   const apiKey = import.meta.env.VITE_IMGBB_API_KEY;
-  console.log("[imgbb] API key present:", !!apiKey);
   if (!apiKey) return null;
   try {
     const base64 = dataUrl.split(",")[1];
-    console.log("[imgbb] base64 length:", base64?.length ?? 0);
     const params = new URLSearchParams();
     params.append("key", apiKey);
     params.append("image", base64);
@@ -187,10 +185,8 @@ async function uploadToImgbb(dataUrl: string): Promise<string | null> {
       body: params,
     });
     const data = await res.json();
-    console.log("[imgbb] response:", JSON.stringify(data).slice(0, 200));
     return data?.data?.url ?? null;
-  } catch (err) {
-    console.error("[imgbb] upload error:", err);
+  } catch {
     return null;
   }
 }
@@ -243,13 +239,13 @@ function SupportFormModal({
       onClose();
       setCategory("");
       setMessage("");
-      setScreenshotDataUrl(null);
       toast({
         title: "Support form submitted",
         description: "Feedback sent to edwardrawsone@gmail.com",
         duration: 4000,
       });
-    } catch {
+    } catch (err) {
+      console.error("[emailjs] send error:", JSON.stringify(err), err);
       toast({
         title: "Failed to send",
         description: "Could not submit the form. Please try again.",
