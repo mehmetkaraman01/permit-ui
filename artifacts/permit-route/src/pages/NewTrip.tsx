@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
-import { useLoadScript, GoogleMap, DirectionsRenderer } from "@react-google-maps/api";
+import { useLoadScript, GoogleMap, Polyline } from "@react-google-maps/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -73,12 +73,24 @@ function formatTrailer(t: Equipment): string {
 }
 
 const PERMIT_TYPES = ["Oversized", "Overweight", "Overheight", "Overhang"];
-const ACTIVE_STATES = ["Texas", "California"];
-const FUTURE_STATES = ["Arizona", "New Mexico", "Nevada", "Oregon", "Ohio", "Illinois"];
-const STATE_META: Record<string, { abbr: string; route: string; dateEntered: string }> = {
-  Texas:      { abbr: "TX", route: "I-10 W from Houston through San Antonio to El Paso", dateEntered: "May 10, 2026" },
-  California: { abbr: "CA", route: "I-10 W into California, connect to CA-99 N toward Fresno", dateEntered: "May 12, 2026" },
+
+const STATE_ABBR: Record<string, string> = {
+  "Alabama": "AL", "Alaska": "AK", "Arizona": "AZ", "Arkansas": "AR",
+  "California": "CA", "Colorado": "CO", "Connecticut": "CT", "Delaware": "DE",
+  "Florida": "FL", "Georgia": "GA", "Hawaii": "HI", "Idaho": "ID",
+  "Illinois": "IL", "Indiana": "IN", "Iowa": "IA", "Kansas": "KS",
+  "Kentucky": "KY", "Louisiana": "LA", "Maine": "ME", "Maryland": "MD",
+  "Massachusetts": "MA", "Michigan": "MI", "Minnesota": "MN", "Mississippi": "MS",
+  "Missouri": "MO", "Montana": "MT", "Nebraska": "NE", "Nevada": "NV",
+  "New Hampshire": "NH", "New Jersey": "NJ", "New Mexico": "NM", "New York": "NY",
+  "North Carolina": "NC", "North Dakota": "ND", "Ohio": "OH", "Oklahoma": "OK",
+  "Oregon": "OR", "Pennsylvania": "PA", "Rhode Island": "RI", "South Carolina": "SC",
+  "South Dakota": "SD", "Tennessee": "TN", "Texas": "TX", "Utah": "UT",
+  "Vermont": "VT", "Virginia": "VA", "Washington": "WA", "West Virginia": "WV",
+  "Wisconsin": "WI", "Wyoming": "WY",
 };
+const ALL_STATE_NAMES = Object.keys(STATE_ABBR).sort();
+const ROUTE_PALETTE = ["#2563eb", "#dc2626", "#16a34a", "#d97706"];
 
 const STEPS = [
   { id: 1, title: "Trip Info",          icon: Info },
@@ -479,12 +491,9 @@ export default function NewTrip() {
     pieces: "1",
     isLegalLoad: false,
     axleRows: [],
-    selectedStates: ["Texas", "California"],
-    statePermitDates: { Texas: "2026-05-10", California: "2026-05-12" },
-    stateRouteInputs: {
-      Texas: "I-10 W from Houston through San Antonio to El Paso",
-      California: "I-10 W into California, connect to CA-99 N toward Fresno",
-    },
+    selectedStates: [],
+    statePermitDates: {},
+    stateRouteInputs: {},
   });
 
   const update = (patch: Partial<FormData>) => setFormData((prev) => ({ ...prev, ...patch }));
@@ -1113,33 +1122,78 @@ function Step6() {
 
 const MAPS_LIBRARIES: ("places" | "geometry")[] = [];
 
-function RouteMap({ pickup, delivery }: {
+function RouteMap({ pickup, delivery, onStatesDetected }: {
   pickup: { city: string; state: string };
   delivery: { city: string; state: string };
+  onStatesDetected: (states: string[], summary: string) => void;
 }) {
   const { isLoaded } = useLoadScript({
     googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? "",
     libraries: MAPS_LIBRARIES,
   });
-  const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
+  const [result, setResult] = useState<google.maps.DirectionsResult | null>(null);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [detecting, setDetecting] = useState(false);
   const [routeError, setRouteError] = useState(false);
 
   useEffect(() => {
     if (!isLoaded || !pickup.city || !delivery.city) return;
     setRouteError(false);
+    setResult(null);
     const svc = new google.maps.DirectionsService();
-    svc.route(
-      {
-        origin: `${pickup.city}, ${pickup.state}`,
-        destination: `${delivery.city}, ${delivery.state}`,
-        travelMode: google.maps.TravelMode.DRIVING,
-      },
-      (result, status) => {
-        if (status === "OK" && result) setDirections(result);
-        else setRouteError(true);
+    svc.route({
+      origin: `${pickup.city}, ${pickup.state}`,
+      destination: `${delivery.city}, ${delivery.state}`,
+      travelMode: google.maps.TravelMode.DRIVING,
+      provideRouteAlternatives: true,
+    }, (res, status) => {
+      if (status === "OK" && res) {
+        setResult(res);
+        setSelectedIdx(0);
+        extractStates(res, 0);
+      } else {
+        setRouteError(true);
       }
-    );
+    });
   }, [isLoaded, pickup.city, pickup.state, delivery.city, delivery.state]);
+
+  async function extractStates(res: google.maps.DirectionsResult, idx: number) {
+    const route = res.routes[idx];
+    if (!route) return;
+    setDetecting(true);
+    try {
+      const steps = route.legs.flatMap((l) => l.steps);
+      const n = Math.max(1, Math.floor(steps.length / 12));
+      const points = [
+        ...steps.filter((_, i) => i % n === 0).map((s) => s.start_location),
+        steps[steps.length - 1].end_location,
+      ];
+      const geocoder = new google.maps.Geocoder();
+      const stateMap = new Map<string, number>();
+      await Promise.all(
+        points.map(async (loc, i) => {
+          try {
+            const { results } = await geocoder.geocode({ location: loc });
+            for (const r of results) {
+              const comp = r.address_components.find((c) =>
+                c.types.includes("administrative_area_level_1")
+              );
+              if (comp && !stateMap.has(comp.long_name)) stateMap.set(comp.long_name, i);
+            }
+          } catch {}
+        })
+      );
+      const states = [...stateMap.entries()].sort((a, b) => a[1] - b[1]).map(([s]) => s);
+      onStatesDetected(states, route.summary);
+    } finally {
+      setDetecting(false);
+    }
+  }
+
+  function selectRoute(idx: number) {
+    setSelectedIdx(idx);
+    if (result) extractStates(result, idx);
+  }
 
   if (!isLoaded) {
     return (
@@ -1151,43 +1205,101 @@ function RouteMap({ pickup, delivery }: {
   }
 
   return (
-    <GoogleMap
-      mapContainerStyle={{ width: "100%", height: "100%" }}
-      zoom={5}
-      center={{ lat: 32, lng: -100 }}
-      options={{
-        zoomControl: true,
-        streetViewControl: false,
-        mapTypeControl: false,
-        fullscreenControl: false,
-      }}
-    >
-      {directions && <DirectionsRenderer directions={directions} />}
-      {routeError && (
-        <div className="absolute inset-0 flex items-center justify-center bg-white/60">
-          <p className="text-xs text-slate-500">Could not load route — check city names in Step 2</p>
+    <div className="relative h-full">
+      <GoogleMap
+        mapContainerStyle={{ width: "100%", height: "100%" }}
+        zoom={5}
+        center={{ lat: 39, lng: -98 }}
+        options={{ zoomControl: true, streetViewControl: false, mapTypeControl: false, fullscreenControl: false }}
+      >
+        {result?.routes.map((route, i) => (
+          <Polyline
+            key={i}
+            path={route.overview_path}
+            options={{
+              strokeColor: i === selectedIdx ? (ROUTE_PALETTE[i] ?? "#2563eb") : "#94a3b8",
+              strokeWeight: i === selectedIdx ? 6 : 3,
+              strokeOpacity: i === selectedIdx ? 0.9 : 0.4,
+              zIndex: i === selectedIdx ? 10 : i,
+              clickable: true,
+            }}
+            onClick={() => selectRoute(i)}
+          />
+        ))}
+      </GoogleMap>
+
+      {/* Route selector badges */}
+      {result && result.routes.length > 1 && (
+        <div className="absolute top-2 left-2 flex flex-col gap-1.5 z-10">
+          {result.routes.map((route, i) => (
+            <button
+              key={i}
+              onClick={() => selectRoute(i)}
+              className={`text-xs px-3 py-1.5 rounded-lg shadow-md font-medium border transition-all text-left ${
+                i === selectedIdx
+                  ? "text-white border-transparent"
+                  : "bg-white text-slate-600 border-slate-200 hover:border-blue-400"
+              }`}
+              style={i === selectedIdx ? { backgroundColor: ROUTE_PALETTE[i] ?? "#2563eb" } : {}}
+            >
+              Route {i + 1} · via {route.summary} · {route.legs[0]?.duration?.text}
+            </button>
+          ))}
         </div>
       )}
-    </GoogleMap>
+
+      {/* Detecting states overlay */}
+      {detecting && (
+        <div className="absolute bottom-2 left-2 z-10 flex items-center gap-1.5 bg-white/90 rounded-lg px-3 py-1.5 shadow text-xs text-slate-600 border border-slate-200">
+          <div className="w-3 h-3 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
+          Detecting states along route…
+        </div>
+      )}
+
+      {routeError && (
+        <div className="absolute inset-0 flex items-center justify-center bg-white/70">
+          <p className="text-xs text-slate-500 bg-white rounded-lg px-3 py-2 shadow border border-slate-200">
+            Could not load route — check city names in Step 2
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
 // ─── Step 7: State Information ────────────────────────────────────────────────
 
 function Step7({ formData, update }: { formData: FormData; update: (p: Partial<FormData>) => void }) {
-  const toggleState = (state: string, checked: boolean) => {
-    if (checked) {
-      update({
-        selectedStates: [...formData.selectedStates, state],
-        statePermitDates: { ...formData.statePermitDates },
-        stateRouteInputs: {
-          ...formData.stateRouteInputs,
-          [state]: formData.stateRouteInputs[state] ?? STATE_META[state]?.route ?? "",
-        },
-      });
-    } else {
-      update({ selectedStates: formData.selectedStates.filter((s) => s !== state) });
-    }
+  const [addOpen, setAddOpen] = useState(false);
+  const [addQuery, setAddQuery] = useState("");
+  const addRef = useRef<HTMLDivElement>(null);
+
+  const availableStates = ALL_STATE_NAMES.filter(
+    (s) => !formData.selectedStates.includes(s) && s.toLowerCase().includes(addQuery.toLowerCase())
+  );
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (addRef.current && !addRef.current.contains(e.target as Node)) setAddOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const removeState = (state: string) =>
+    update({ selectedStates: formData.selectedStates.filter((s) => s !== state) });
+
+  const addState = (state: string) => {
+    if (formData.selectedStates.includes(state)) return;
+    update({ selectedStates: [...formData.selectedStates, state] });
+    setAddQuery("");
+    setAddOpen(false);
+  };
+
+  const handleStatesDetected = (states: string[], summary: string) => {
+    const newRouteInputs = { ...formData.stateRouteInputs };
+    states.forEach((s) => { if (!newRouteInputs[s]) newRouteInputs[s] = `via ${summary}`; });
+    update({ selectedStates: states, stateRouteInputs: newRouteInputs });
   };
 
   const setPermitDate = (state: string, val: string) =>
@@ -1200,51 +1312,75 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
     <div className="space-y-6 max-w-4xl animate-in fade-in slide-in-from-bottom-4">
       <div>
         <h2 className="text-xl font-semibold mb-1">State Information</h2>
-        <p className="text-slate-500 text-sm">Select which states require permits for this trip.</p>
+        <p className="text-slate-500 text-sm">Pick a route — states are auto-detected. You can add or remove states manually.</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* State checkboxes */}
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-slate-700">Select States</h3>
-          <div className="space-y-2">
-            {ACTIVE_STATES.map((state) => (
-              <label
-                key={state}
-                className={`flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-colors ${
-                  formData.selectedStates.includes(state)
-                    ? "border-primary bg-primary/5"
-                    : "border-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                <Checkbox
-                  checked={formData.selectedStates.includes(state)}
-                  onCheckedChange={(v) => toggleState(state, !!v)}
-                />
-                <span className="font-medium text-slate-800">{state}</span>
-                <Badge className="ml-auto bg-blue-600 text-white text-xs">{STATE_META[state]?.abbr}</Badge>
-              </label>
-            ))}
-            {FUTURE_STATES.map((state) => (
-              <div key={state} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 bg-slate-50/50 opacity-50 cursor-not-allowed">
-                <Checkbox disabled />
-                <span className="text-sm text-slate-400">{state}</span>
-                <span className="ml-auto text-xs text-slate-400 italic">Coming soon</span>
-              </div>
-            ))}
-          </div>
+      {/* Full-width map */}
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold text-slate-700">Select Route</h3>
+        <div className="border border-slate-200 rounded-xl overflow-hidden" style={{ height: "340px" }}>
+          <RouteMap
+            pickup={formData.pickup}
+            delivery={formData.delivery}
+            onStatesDetected={handleStatesDetected}
+          />
+        </div>
+        <p className="text-xs text-slate-400">Click a route badge or a line on the map to switch routes. States update automatically.</p>
+      </div>
+
+      {/* States chips + Add */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-slate-700">States Requiring Permits</h3>
           {formData.selectedStates.length === 0 && (
             <p className="text-sm text-red-600 flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5" /> Select at least one state to continue.
+              <AlertTriangle className="w-3.5 h-3.5" /> At least one state required
             </p>
           )}
         </div>
-
-        {/* Google Maps Route */}
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-slate-700">Pickup to Delivery Route Preview</h3>
-          <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 relative" style={{ height: "260px" }}>
-            <RouteMap pickup={formData.pickup} delivery={formData.delivery} />
+        <div className="flex flex-wrap gap-2 min-h-[44px] p-2.5 border border-slate-200 rounded-lg bg-slate-50 items-center">
+          {formData.selectedStates.map((state) => (
+            <span key={state} className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-600 text-white rounded-full text-xs font-medium">
+              {STATE_ABBR[state] ?? state}
+              <button onClick={() => removeState(state)} className="hover:bg-blue-700 rounded-full p-0.5 transition-colors">
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))}
+          <div className="relative" ref={addRef}>
+            <button
+              onClick={() => { setAddOpen((v) => !v); setAddQuery(""); }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 border-2 border-dashed border-slate-300 text-slate-500 rounded-full text-xs font-medium hover:border-blue-400 hover:text-blue-600 transition-colors"
+            >
+              <Plus className="w-3 h-3" /> Add State
+            </button>
+            {addOpen && (
+              <div className="absolute top-full left-0 mt-1 w-52 bg-white rounded-xl shadow-xl border border-slate-200 z-20 overflow-hidden">
+                <div className="p-2 border-b border-slate-100">
+                  <input
+                    autoFocus
+                    value={addQuery}
+                    onChange={(e) => setAddQuery(e.target.value)}
+                    placeholder="Search state…"
+                    className="w-full text-sm px-2 py-1 rounded-lg border border-slate-200 outline-none focus:border-blue-400"
+                  />
+                </div>
+                <div className="max-h-48 overflow-y-auto">
+                  {availableStates.length === 0 && (
+                    <p className="text-xs text-slate-400 p-3 text-center">No states found</p>
+                  )}
+                  {availableStates.map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => addState(s)}
+                      className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center justify-between"
+                    >
+                      {s} <span className="text-xs text-slate-400 font-mono">{STATE_ABBR[s]}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1266,33 +1402,30 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {formData.selectedStates.map((state) => {
-                  const meta = STATE_META[state];
-                  return (
-                    <TableRow key={state}>
-                      <TableCell><CheckCircle2 className="w-4 h-4 text-emerald-500" /></TableCell>
-                      <TableCell><Badge className="bg-blue-600 text-white">{meta?.abbr ?? state}</Badge></TableCell>
-                      <TableCell>
-                        <Input
-                          type="date"
-                          className="h-8 text-sm w-36"
-                          value={formData.statePermitDates[state] ?? ""}
-                          onChange={(e) => setPermitDate(state, e.target.value)}
-                        />
-                      </TableCell>
-                      <TableCell className="max-w-[260px]">
-                        <Input
-                          className="h-8 text-sm"
-                          value={formData.stateRouteInputs[state] ?? meta?.route ?? ""}
-                          onChange={(e) => setRouteInput(state, e.target.value)}
-                          placeholder="Enter requested route…"
-                        />
-                      </TableCell>
-                      <TableCell><Badge variant="outline" className="text-orange-700 border-orange-300 text-xs">Yes</Badge></TableCell>
-                      <TableCell className="text-xs text-slate-500">RPA filing if no annual permit</TableCell>
-                    </TableRow>
-                  );
-                })}
+                {formData.selectedStates.map((state) => (
+                  <TableRow key={state}>
+                    <TableCell><CheckCircle2 className="w-4 h-4 text-emerald-500" /></TableCell>
+                    <TableCell><Badge className="bg-blue-600 text-white">{STATE_ABBR[state] ?? state}</Badge></TableCell>
+                    <TableCell>
+                      <Input
+                        type="date"
+                        className="h-8 text-sm w-36"
+                        value={formData.statePermitDates[state] ?? ""}
+                        onChange={(e) => setPermitDate(state, e.target.value)}
+                      />
+                    </TableCell>
+                    <TableCell className="max-w-[260px]">
+                      <Input
+                        className="h-8 text-sm"
+                        value={formData.stateRouteInputs[state] ?? ""}
+                        onChange={(e) => setRouteInput(state, e.target.value)}
+                        placeholder="Enter requested route…"
+                      />
+                    </TableCell>
+                    <TableCell><Badge variant="outline" className="text-orange-700 border-orange-300 text-xs">Yes</Badge></TableCell>
+                    <TableCell className="text-xs text-slate-500">RPA filing if no annual permit</TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           </div>
