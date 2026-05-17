@@ -303,12 +303,12 @@ function AddTractorModal({ open, onClose, onSaved }: { open: boolean; onClose: (
   const [licenseState, setLicenseState] = useState("TX");
   const [vin, setVin] = useState("");
   const [status, setStatus] = useState("Active");
-  const [axles, setAxles] = useState<{ weight: string; spacing: string }[]>([{ weight: "", spacing: "—" }]);
+  const [axles, setAxles] = useState<{ weight: string; spacing: string }[]>([{ weight: "", spacing: "0' 0\"" }]);
   const [error, setError] = useState("");
 
   function reset() {
     setUnit(""); setYear(""); setMake(""); setPlate(""); setLicenseState("TX");
-    setVin(""); setStatus("Active"); setAxles([{ weight: "", spacing: "—" }]); setError("");
+    setVin(""); setStatus("Active"); setAxles([{ weight: "", spacing: "0' 0\"" }]); setError("");
   }
 
   function addAxle() { setAxles((prev) => [...prev, { weight: "", spacing: "" }]); }
@@ -327,7 +327,7 @@ function AddTractorModal({ open, onClose, onSaved }: { open: boolean; onClose: (
       licenseState,
       vin,
       status,
-      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "—" : a.spacing })),
+      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "0' 0\"" : a.spacing })),
     };
     addTractor(newT);
     onSaved(newT.id);
@@ -404,10 +404,10 @@ function AddTractorModal({ open, onClose, onSaved }: { open: boolean; onClose: (
                     className="h-8 text-xs"
                   />
                   <Input
-                    value={i === 0 ? "—" : axle.spacing}
-                    onChange={(e) => updateAxle(i, "spacing", e.target.value)}
+                    value={i === 0 ? "0' 0\"" : axle.spacing}
+                    onChange={(e) => { if (i !== 0) updateAxle(i, "spacing", e.target.value); }}
                     placeholder="Spacing"
-                    className="h-8 text-xs"
+                    className={`h-8 text-xs ${i === 0 ? "text-slate-400" : ""}`}
                     disabled={i === 0}
                   />
                   {axles.length > 1 && (
@@ -442,13 +442,13 @@ function AddTrailerModal({ open, onClose, onSaved }: { open: boolean; onClose: (
   const [length, setLength] = useState("");
   const [type, setType] = useState("Flatbed");
   const [status, setStatus] = useState("Active");
-  const [axles, setAxles] = useState<{ weight: string; spacing: string }[]>([{ weight: "", spacing: "—" }]);
+  const [axles, setAxles] = useState<{ weight: string; spacing: string }[]>([{ weight: "", spacing: "0' 0\"" }]);
   const [error, setError] = useState("");
 
   function reset() {
     setUnit(""); setYear(""); setMake(""); setPlate(""); setLicenseState("TX");
     setSerial(""); setLength(""); setType("Flatbed"); setStatus("Active");
-    setAxles([{ weight: "", spacing: "—" }]); setError("");
+    setAxles([{ weight: "", spacing: "0' 0\"" }]); setError("");
   }
 
   function addAxle() { setAxles((prev) => [...prev, { weight: "", spacing: "" }]); }
@@ -469,7 +469,7 @@ function AddTrailerModal({ open, onClose, onSaved }: { open: boolean; onClose: (
       serialNumber: serial,
       type,
       status,
-      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "—" : a.spacing })),
+      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "0' 0\"" : a.spacing })),
     };
     addTrailer(newT);
     onSaved(newT.id);
@@ -561,7 +561,7 @@ function AddTrailerModal({ open, onClose, onSaved }: { open: boolean; onClose: (
                     className="h-8 text-xs"
                   />
                   <Input
-                    value={i === 0 ? "—" : axle.spacing}
+                    value={i === 0 ? "0' 0\"" : axle.spacing}
                     onChange={(e) => updateAxle(i, "spacing", e.target.value)}
                     placeholder="Spacing"
                     className="h-8 text-xs"
@@ -1359,8 +1359,7 @@ function Step5({ formData, update }: { formData: FormData; update: (p: Partial<F
                         value={row.spacing}
                         onChange={(e) => updateRow(i, "spacing", e.target.value)}
                         className="h-8 w-24 text-sm"
-                        disabled={row.spacing === "—"}
-                      />
+                            />
                     </TableCell>
                     <TableCell>
                       <button onClick={() => removeRow(i)} className="p-1 text-slate-300 hover:text-red-500 transition-colors">

@@ -57,37 +57,33 @@ function AxleEditor({
         <p className="text-xs text-slate-400 italic">No axles configured. Click Add Axle to begin.</p>
       )}
 
-      {axles.length === 1 && (
-        <div className="flex items-center justify-between p-2 bg-slate-50 rounded-lg">
-          <span className="text-xs text-slate-500">Axle 1 (steer) — single axle, no spacing</span>
-          <button type="button" onClick={() => remove(0)} className="p-1 text-slate-300 hover:text-red-500 transition-colors">
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      {axles.length > 1 && (
+      {axles.length > 0 && (
         <div className="space-y-2">
-          {axles.slice(1).map((axle, i) => {
-            const axleIdx = i + 1;
+          {axles.map((axle, i) => {
+            const isFirst = i === 0;
             return (
-              <div key={i} className="flex items-center gap-2 p-2 bg-slate-50 rounded-lg">
+              <div key={i} className={`flex items-center gap-2 p-2 rounded-lg ${isFirst ? "bg-slate-100" : "bg-slate-50"}`}>
                 <span className="text-xs text-slate-600 shrink-0 w-44">
-                  Axle {axleIdx} → Axle {axleIdx + 1} spacing
+                  Axle {i} → Axle {i + 1} spacing
                 </span>
                 <Input
-                  value={axle.spacing}
-                  onChange={(e) => updateSpacing(axleIdx, e.target.value)}
+                  value={isFirst ? "0' 0\"" : axle.spacing}
+                  onChange={(e) => { if (!isFirst) updateSpacing(i, e.target.value); }}
                   placeholder="e.g. 4' 6&quot;"
-                  className="h-8 text-xs flex-1"
+                  className={`h-8 text-xs flex-1 ${isFirst ? "text-slate-400" : ""}`}
+                  disabled={isFirst}
                 />
-                <button
-                  type="button"
-                  onClick={() => remove(axleIdx)}
-                  className="p-1 text-slate-300 hover:text-red-500 transition-colors shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                {isFirst ? (
+                  <div className="w-6 h-6 shrink-0" />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => remove(i)}
+                    className="p-1 text-slate-300 hover:text-red-500 transition-colors shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             );
           })}
@@ -109,13 +105,13 @@ function AddTractorModal({ open, onClose }: { open: boolean; onClose: () => void
   const [vin, setVin] = useState("");
   const [mpg, setMpg] = useState("6.5");
   const [status, setStatus] = useState("Active");
-  const [axles, setAxles] = useState<AxleInfo[]>([{ weight: "", spacing: "—" }]);
+  const [axles, setAxles] = useState<AxleInfo[]>([{ weight: "", spacing: "0' 0\"" }]);
   const [error, setError] = useState("");
 
   function reset() {
     setUnit(""); setYear(""); setMake(""); setPlate(""); setLicenseState("TX");
     setVin(""); setMpg("6.5"); setStatus("Active");
-    setAxles([{ weight: "", spacing: "—" }]); setError("");
+    setAxles([{ weight: "", spacing: "0' 0\"" }]); setError("");
   }
 
   function save() {
@@ -133,7 +129,7 @@ function AddTractorModal({ open, onClose }: { open: boolean; onClose: () => void
       vin,
       mpg,
       status,
-      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "—" : (a.spacing || "0") })),
+      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "0' 0\"" : (a.spacing || "0") })),
     };
     addTractor(newT);
     reset();
@@ -224,7 +220,7 @@ function EditTractorModal({ equip, open, onClose }: { equip: EquipmentItem | nul
   const [vin, setVin] = useState("");
   const [mpg, setMpg] = useState("6.5");
   const [status, setStatus] = useState("Active");
-  const [axles, setAxles] = useState<AxleInfo[]>([{ weight: "", spacing: "—" }]);
+  const [axles, setAxles] = useState<AxleInfo[]>([{ weight: "", spacing: "0' 0\"" }]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -238,7 +234,7 @@ function EditTractorModal({ equip, open, onClose }: { equip: EquipmentItem | nul
       setVin(equip.vin ?? "");
       setMpg(equip.mpg ?? "6.5");
       setStatus(equip.status);
-      setAxles(equip.axles && equip.axles.length > 0 ? equip.axles : [{ weight: "", spacing: "—" }]);
+      setAxles(equip.axles && equip.axles.length > 0 ? equip.axles : [{ weight: "", spacing: "0' 0\"" }]);
       setError("");
     }
   }, [equip]);
@@ -254,7 +250,7 @@ function EditTractorModal({ equip, open, onClose }: { equip: EquipmentItem | nul
       vin,
       mpg,
       status,
-      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "—" : (a.spacing || "0") })),
+      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "0' 0\"" : (a.spacing || "0") })),
     };
     updateTractor(updated);
     onClose();
@@ -348,13 +344,13 @@ function AddTrailerModal({ open, onClose }: { open: boolean; onClose: () => void
   const [length, setLength] = useState("");
   const [type, setType] = useState("Flatbed");
   const [status, setStatus] = useState("Active");
-  const [axles, setAxles] = useState<AxleInfo[]>([{ weight: "", spacing: "—" }]);
+  const [axles, setAxles] = useState<AxleInfo[]>([{ weight: "", spacing: "0' 0\"" }]);
   const [error, setError] = useState("");
 
   function reset() {
     setUnit(""); setYear(""); setMake(""); setPlate(""); setLicenseState("TX");
     setVin(""); setLength(""); setType("Flatbed"); setStatus("Active");
-    setAxles([{ weight: "", spacing: "—" }]); setError("");
+    setAxles([{ weight: "", spacing: "0' 0\"" }]); setError("");
   }
 
   function save() {
@@ -373,7 +369,7 @@ function AddTrailerModal({ open, onClose }: { open: boolean; onClose: () => void
       vin,
       type,
       status,
-      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "—" : (a.spacing || "0") })),
+      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "0' 0\"" : (a.spacing || "0") })),
     };
     addTrailer(newT);
     reset();
@@ -476,7 +472,7 @@ function EditTrailerModal({ equip, open, onClose }: { equip: EquipmentItem | nul
   const [length, setLength] = useState("");
   const [type, setType] = useState("Flatbed");
   const [status, setStatus] = useState("Active");
-  const [axles, setAxles] = useState<AxleInfo[]>([{ weight: "", spacing: "—" }]);
+  const [axles, setAxles] = useState<AxleInfo[]>([{ weight: "", spacing: "0' 0\"" }]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -491,7 +487,7 @@ function EditTrailerModal({ equip, open, onClose }: { equip: EquipmentItem | nul
       setLength(equip.length ? equip.length.replace("ft", "") : "");
       setType(equip.type ?? "Flatbed");
       setStatus(equip.status);
-      setAxles(equip.axles && equip.axles.length > 0 ? equip.axles : [{ weight: "", spacing: "—" }]);
+      setAxles(equip.axles && equip.axles.length > 0 ? equip.axles : [{ weight: "", spacing: "0' 0\"" }]);
       setError("");
     }
   }, [equip]);
@@ -508,7 +504,7 @@ function EditTrailerModal({ equip, open, onClose }: { equip: EquipmentItem | nul
       vin,
       type,
       status,
-      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "—" : (a.spacing || "0") })),
+      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "0' 0\"" : (a.spacing || "0") })),
     };
     updateTrailer(updated);
     onClose();
