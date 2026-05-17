@@ -23,6 +23,8 @@ import {
   CheckCheck,
   MessageSquare,
   Camera,
+  ChevronDown,
+  Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -377,6 +379,75 @@ function SupportButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+// ─── Company Switcher ─────────────────────────────────────────────────────────
+
+function CompanySwitcher() {
+  const companies = useStore((s) => s.companies);
+  const selectedCompanyId = useStore((s) => s.selectedCompanyId);
+  const setSelectedCompany = useStore((s) => s.setSelectedCompany);
+
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const selected = companies.find((c) => c.id === selectedCompanyId) ?? companies[0];
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  const initials = selected.name
+    .split(" ")
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+
+  return (
+    <div className="px-3 pb-2 border-b border-slate-800" ref={ref}>
+      <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold mb-1.5 px-1">Active Company</p>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-slate-800 transition-colors text-left group"
+      >
+        <div className="w-7 h-7 rounded bg-primary/20 border border-primary/40 flex items-center justify-center text-primary text-xs font-bold shrink-0">
+          {initials}
+        </div>
+        <span className="flex-1 text-xs font-medium text-slate-200 leading-tight line-clamp-1">{selected.name}</span>
+        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open && (
+        <div className="mt-1 bg-slate-800 rounded-xl border border-slate-700 overflow-hidden shadow-xl z-50">
+          {companies.map((c) => {
+            const ci = c.name.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+            const isActive = c.id === selectedCompanyId;
+            return (
+              <button
+                key={c.id}
+                onClick={() => { setSelectedCompany(c.id); setOpen(false); }}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors ${
+                  isActive ? "bg-primary/10 text-primary" : "text-slate-300 hover:bg-slate-700"
+                }`}
+              >
+                <div className={`w-6 h-6 rounded flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                  isActive ? "bg-primary/20 text-primary" : "bg-slate-700 text-slate-400"
+                }`}>
+                  {ci}
+                </div>
+                <span className="flex-1 text-xs font-medium leading-tight">{c.name}</span>
+                {isActive && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AppLayout({ children }: AppLayoutProps) {
   const [location] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -457,14 +528,15 @@ export function AppLayout({ children }: AppLayoutProps) {
         <div className="flex-1 overflow-y-auto py-4">
           <NavLinks />
         </div>
+        <CompanySwitcher />
         <div className="p-4 border-t border-slate-800">
           <div className="flex items-center">
-            <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-white text-sm font-medium">
-              MC
+            <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center text-primary text-sm font-bold">
+              MK
             </div>
             <div className="ml-3">
-              <p className="text-sm font-medium text-white">Michael Carter</p>
-              <p className="text-xs text-slate-400">Carrier User</p>
+              <p className="text-sm font-medium text-white">Mehmet Karaman</p>
+              <p className="text-xs text-slate-400">Carrier Admin</p>
             </div>
           </div>
         </div>

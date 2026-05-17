@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useStore, Equipment as EquipmentItem, AxleInfo } from "@/data/fakeData";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,72 +9,90 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, X, Layers } from "lucide-react";
+import { Plus, X, Layers, Pencil } from "lucide-react";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function axleSummary(eq: EquipmentItem): string {
   const axles = eq.axles ?? [];
-  const total = axles.reduce((sum, a) => {
-    const n = parseInt(a.weight.replace(/,/g, ""), 10);
-    return sum + (isNaN(n) ? 0 : n);
-  }, 0);
-  return `${axles.length} axle${axles.length !== 1 ? "s" : ""} / ${total.toLocaleString()} lbs`;
+  return `${axles.length} axle${axles.length !== 1 ? "s" : ""}`;
 }
 
-const LICENSE_STATES = ["TX", "CA", "AZ", "NM", "NV", "OR", "OH", "IL", "WA", "CO", "UT", "ID"];
+const LICENSE_STATES = ["TX", "CA", "AZ", "NM", "NV", "OR", "OH", "IL", "WA", "CO", "UT", "ID", "VA", "IN", "MO", "KS", "OK"];
 
-// ─── Axle Rows Editor ─────────────────────────────────────────────────────────
+// ─── Axle Spacing Editor ──────────────────────────────────────────────────────
+// Only shows spacing between consecutive axles (no weight input per spec).
+// Axle 1 = steer (no preceding spacing); Axle N to Axle N+1 spacing is axles[N].spacing.
 
 function AxleEditor({
   axles,
   onChange,
 }: {
-  axles: { weight: string; spacing: string }[];
-  onChange: (rows: { weight: string; spacing: string }[]) => void;
+  axles: AxleInfo[];
+  onChange: (rows: AxleInfo[]) => void;
 }) {
-  function add() { onChange([...axles, { weight: "", spacing: "" }]); }
-  function remove(i: number) { onChange(axles.filter((_, idx) => idx !== i)); }
-  function update(i: number, field: "weight" | "spacing", val: string) {
-    onChange(axles.map((a, idx) => (idx === i ? { ...a, [field]: val } : a)));
+  function add() {
+    onChange([...axles, { weight: "", spacing: "" }]);
+  }
+  function remove(i: number) {
+    if (i === 0 || axles.length <= 1) return;
+    onChange(axles.filter((_, idx) => idx !== i));
+  }
+  function updateSpacing(i: number, val: string) {
+    onChange(axles.map((a, idx) => (idx === i ? { ...a, spacing: val } : a)));
   }
 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-semibold text-slate-700 uppercase tracking-wide">Axle Information</label>
+        <label className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
+          Axle Spacing — {axles.length} axle{axles.length !== 1 ? "s" : ""}
+        </label>
         <Button size="sm" variant="outline" type="button" onClick={add} className="h-7 text-xs gap-1">
           <Plus className="w-3 h-3" /> Add Axle
         </Button>
       </div>
+
       {axles.length === 0 && (
         <p className="text-xs text-slate-400 italic">No axles configured. Click Add Axle to begin.</p>
       )}
-      <div className="space-y-2">
-        {axles.map((axle, i) => (
-          <div key={i} className="flex items-center gap-2 p-2 bg-slate-50 rounded-lg">
-            <span className="text-xs text-slate-500 w-14 shrink-0">Axle {i + 1}</span>
-            <Input
-              value={axle.weight}
-              onChange={(e) => update(i, "weight", e.target.value)}
-              placeholder="Weight (lbs)"
-              className="h-8 text-xs"
-            />
-            <Input
-              value={i === 0 ? "—" : axle.spacing}
-              onChange={(e) => update(i, "spacing", e.target.value)}
-              placeholder="Spacing to next"
-              className="h-8 text-xs"
-              disabled={i === 0}
-            />
-            {axles.length > 1 && (
-              <button type="button" onClick={() => remove(i)} className="p-1 text-slate-300 hover:text-red-500 transition-colors">
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+
+      {axles.length === 1 && (
+        <div className="flex items-center justify-between p-2 bg-slate-50 rounded-lg">
+          <span className="text-xs text-slate-500">Axle 1 (steer) — single axle, no spacing</span>
+          <button type="button" onClick={() => remove(0)} className="p-1 text-slate-300 hover:text-red-500 transition-colors">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {axles.length > 1 && (
+        <div className="space-y-2">
+          {axles.slice(1).map((axle, i) => {
+            const axleIdx = i + 1;
+            return (
+              <div key={i} className="flex items-center gap-2 p-2 bg-slate-50 rounded-lg">
+                <span className="text-xs text-slate-600 shrink-0 w-44">
+                  Axle {axleIdx} → Axle {axleIdx + 1} spacing
+                </span>
+                <Input
+                  value={axle.spacing}
+                  onChange={(e) => updateSpacing(axleIdx, e.target.value)}
+                  placeholder="e.g. 4' 6&quot;"
+                  className="h-8 text-xs flex-1"
+                />
+                <button
+                  type="button"
+                  onClick={() => remove(axleIdx)}
+                  className="p-1 text-slate-300 hover:text-red-500 transition-colors shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -89,20 +107,22 @@ function AddTractorModal({ open, onClose }: { open: boolean; onClose: () => void
   const [plate, setPlate] = useState("");
   const [licenseState, setLicenseState] = useState("TX");
   const [vin, setVin] = useState("");
+  const [mpg, setMpg] = useState("6.5");
   const [status, setStatus] = useState("Active");
-  const [axles, setAxles] = useState<{ weight: string; spacing: string }[]>([{ weight: "", spacing: "—" }]);
+  const [axles, setAxles] = useState<AxleInfo[]>([{ weight: "", spacing: "—" }]);
   const [error, setError] = useState("");
 
   function reset() {
     setUnit(""); setYear(""); setMake(""); setPlate(""); setLicenseState("TX");
-    setVin(""); setStatus("Active"); setAxles([{ weight: "", spacing: "—" }]); setError("");
+    setVin(""); setMpg("6.5"); setStatus("Active");
+    setAxles([{ weight: "", spacing: "—" }]); setError("");
   }
 
   function save() {
     if (!unit.trim()) { setError("Unit Number is required."); return; }
     if (!make.trim()) { setError("Make & Model is required."); return; }
     const exists = useStore.getState().tractors.find((t) => t.id === unit.trim());
-    if (exists) { setError(`Unit ID "${unit.trim()}" already exists. Choose a different unit number.`); return; }
+    if (exists) { setError(`Unit ID "${unit.trim()}" already exists.`); return; }
 
     const newT: EquipmentItem = {
       id: unit.trim(),
@@ -111,6 +131,7 @@ function AddTractorModal({ open, onClose }: { open: boolean; onClose: () => void
       plate: `${licenseState} plate ${plate}`,
       licenseState,
       vin,
+      mpg,
       status,
       axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "—" : (a.spacing || "0") })),
     };
@@ -129,9 +150,7 @@ function AddTractorModal({ open, onClose }: { open: boolean; onClose: () => void
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          {error && (
-            <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-3">{error}</div>
-          )}
+          {error && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-3">{error}</div>}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -164,6 +183,10 @@ function AddTractorModal({ open, onClose }: { open: boolean; onClose: () => void
               <Input value={vin} onChange={(e) => setVin(e.target.value)} placeholder="1XPXD49X1ND..." className="font-mono text-sm" />
             </div>
             <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Average MPG</label>
+              <Input value={mpg} onChange={(e) => setMpg(e.target.value)} placeholder="6.5" type="number" step="0.1" />
+            </div>
+            <div className="space-y-1.5">
               <label className="text-xs font-medium text-slate-700">Status</label>
               <Select value={status} onValueChange={setStatus}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
@@ -183,9 +206,129 @@ function AddTractorModal({ open, onClose }: { open: boolean; onClose: () => void
 
         <DialogFooter>
           <Button variant="outline" onClick={() => { reset(); onClose(); }}>Cancel</Button>
-          <Button onClick={save} className="gap-2">
-            <Plus className="w-4 h-4" /> Save Tractor
-          </Button>
+          <Button onClick={save} className="gap-2"><Plus className="w-4 h-4" /> Save Tractor</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Edit Tractor Modal ───────────────────────────────────────────────────────
+
+function EditTractorModal({ equip, open, onClose }: { equip: EquipmentItem | null; open: boolean; onClose: () => void }) {
+  const updateTractor = useStore((s) => s.updateTractor);
+  const [year, setYear] = useState("");
+  const [make, setMake] = useState("");
+  const [plate, setPlate] = useState("");
+  const [licenseState, setLicenseState] = useState("TX");
+  const [vin, setVin] = useState("");
+  const [mpg, setMpg] = useState("6.5");
+  const [status, setStatus] = useState("Active");
+  const [axles, setAxles] = useState<AxleInfo[]>([{ weight: "", spacing: "—" }]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (equip) {
+      setYear(equip.year ?? "");
+      const makeOnly = equip.year ? equip.make.replace(`${equip.year} `, "") : equip.make;
+      setMake(makeOnly);
+      const plateNum = equip.plate.replace(/^\w+ plate /, "");
+      setPlate(plateNum);
+      setLicenseState(equip.licenseState ?? "TX");
+      setVin(equip.vin ?? "");
+      setMpg(equip.mpg ?? "6.5");
+      setStatus(equip.status);
+      setAxles(equip.axles && equip.axles.length > 0 ? equip.axles : [{ weight: "", spacing: "—" }]);
+      setError("");
+    }
+  }, [equip]);
+
+  function save() {
+    if (!make.trim()) { setError("Make & Model is required."); return; }
+    const updated: EquipmentItem = {
+      ...equip!,
+      year,
+      make: [year, make].filter(Boolean).join(" "),
+      plate: `${licenseState} plate ${plate}`,
+      licenseState,
+      vin,
+      mpg,
+      status,
+      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "—" : (a.spacing || "0") })),
+    };
+    updateTractor(updated);
+    onClose();
+  }
+
+  if (!equip) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="w-4 h-4 text-primary" /> Edit Tractor — {equip.id}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          {error && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-3">{error}</div>}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Unit ID</label>
+              <Input value={equip.id} disabled className="bg-slate-50 font-mono text-sm" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Year</label>
+              <Input value={year} onChange={(e) => setYear(e.target.value)} placeholder="2024" />
+            </div>
+            <div className="space-y-1.5 col-span-2">
+              <label className="text-xs font-medium text-slate-700">Make & Model *</label>
+              <Input value={make} onChange={(e) => setMake(e.target.value)} placeholder="Peterbilt 389" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">License Plate</label>
+              <Input value={plate} onChange={(e) => setPlate(e.target.value)} placeholder="AB1234" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">License State</label>
+              <Select value={licenseState} onValueChange={setLicenseState}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {LICENSE_STATES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5 col-span-2">
+              <label className="text-xs font-medium text-slate-700">VIN</label>
+              <Input value={vin} onChange={(e) => setVin(e.target.value)} placeholder="1XPXD49X1ND..." className="font-mono text-sm" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Average MPG</label>
+              <Input value={mpg} onChange={(e) => setMpg(e.target.value)} placeholder="6.5" type="number" step="0.1" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Status</label>
+              <Select value={status} onValueChange={setStatus}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Active">Active</SelectItem>
+                  <SelectItem value="Maintenance">Maintenance</SelectItem>
+                  <SelectItem value="Inactive">Inactive</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="border-t border-slate-100 pt-3">
+            <AxleEditor axles={axles} onChange={setAxles} />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={save} className="gap-2"><Pencil className="w-4 h-4" /> Save Changes</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -201,16 +344,16 @@ function AddTrailerModal({ open, onClose }: { open: boolean; onClose: () => void
   const [make, setMake] = useState("");
   const [plate, setPlate] = useState("");
   const [licenseState, setLicenseState] = useState("TX");
-  const [serial, setSerial] = useState("");
+  const [vin, setVin] = useState("");
   const [length, setLength] = useState("");
   const [type, setType] = useState("Flatbed");
   const [status, setStatus] = useState("Active");
-  const [axles, setAxles] = useState<{ weight: string; spacing: string }[]>([{ weight: "", spacing: "—" }]);
+  const [axles, setAxles] = useState<AxleInfo[]>([{ weight: "", spacing: "—" }]);
   const [error, setError] = useState("");
 
   function reset() {
     setUnit(""); setYear(""); setMake(""); setPlate(""); setLicenseState("TX");
-    setSerial(""); setLength(""); setType("Flatbed"); setStatus("Active");
+    setVin(""); setLength(""); setType("Flatbed"); setStatus("Active");
     setAxles([{ weight: "", spacing: "—" }]); setError("");
   }
 
@@ -218,7 +361,7 @@ function AddTrailerModal({ open, onClose }: { open: boolean; onClose: () => void
     if (!unit.trim()) { setError("Unit Number is required."); return; }
     if (!make.trim()) { setError("Make & Model is required."); return; }
     const exists = useStore.getState().trailers.find((t) => t.id === unit.trim());
-    if (exists) { setError(`Unit ID "${unit.trim()}" already exists. Choose a different unit number.`); return; }
+    if (exists) { setError(`Unit ID "${unit.trim()}" already exists.`); return; }
 
     const newT: EquipmentItem = {
       id: unit.trim(),
@@ -227,7 +370,7 @@ function AddTrailerModal({ open, onClose }: { open: boolean; onClose: () => void
       length: length ? `${length}ft` : undefined,
       plate: `${licenseState} plate ${plate}`,
       licenseState,
-      serialNumber: serial,
+      vin,
       type,
       status,
       axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "—" : (a.spacing || "0") })),
@@ -247,9 +390,7 @@ function AddTrailerModal({ open, onClose }: { open: boolean; onClose: () => void
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          {error && (
-            <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-3">{error}</div>
-          )}
+          {error && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-3">{error}</div>}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -273,7 +414,7 @@ function AddTrailerModal({ open, onClose }: { open: boolean; onClose: () => void
               <Select value={type} onValueChange={setType}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {["RGN", "Lowboy", "Step Deck", "Flatbed", "Extendable", "Other"].map((t) => (
+                  {["RGN", "Lowboy", "Lowboy/RGN", "Step Deck", "Flatbed", "Extendable", "Other"].map((t) => (
                     <SelectItem key={t} value={t}>{t}</SelectItem>
                   ))}
                 </SelectContent>
@@ -293,8 +434,8 @@ function AddTrailerModal({ open, onClose }: { open: boolean; onClose: () => void
               </Select>
             </div>
             <div className="space-y-1.5 col-span-2">
-              <label className="text-xs font-medium text-slate-700">Serial Number</label>
-              <Input value={serial} onChange={(e) => setSerial(e.target.value)} placeholder="SER2024..." className="font-mono text-sm" />
+              <label className="text-xs font-medium text-slate-700">Trailer VIN</label>
+              <Input value={vin} onChange={(e) => setVin(e.target.value)} placeholder="FNT2024RGN..." className="font-mono text-sm" />
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-slate-700">Status</label>
@@ -316,9 +457,143 @@ function AddTrailerModal({ open, onClose }: { open: boolean; onClose: () => void
 
         <DialogFooter>
           <Button variant="outline" onClick={() => { reset(); onClose(); }}>Cancel</Button>
-          <Button onClick={save} className="gap-2">
-            <Plus className="w-4 h-4" /> Save Trailer
-          </Button>
+          <Button onClick={save} className="gap-2"><Plus className="w-4 h-4" /> Save Trailer</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Edit Trailer Modal ───────────────────────────────────────────────────────
+
+function EditTrailerModal({ equip, open, onClose }: { equip: EquipmentItem | null; open: boolean; onClose: () => void }) {
+  const updateTrailer = useStore((s) => s.updateTrailer);
+  const [year, setYear] = useState("");
+  const [make, setMake] = useState("");
+  const [plate, setPlate] = useState("");
+  const [licenseState, setLicenseState] = useState("TX");
+  const [vin, setVin] = useState("");
+  const [length, setLength] = useState("");
+  const [type, setType] = useState("Flatbed");
+  const [status, setStatus] = useState("Active");
+  const [axles, setAxles] = useState<AxleInfo[]>([{ weight: "", spacing: "—" }]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (equip) {
+      setYear(equip.year ?? "");
+      const makeOnly = equip.year ? equip.make.replace(`${equip.year} `, "") : equip.make;
+      setMake(makeOnly);
+      const plateNum = equip.plate.replace(/^\w+ plate /, "");
+      setPlate(plateNum);
+      setLicenseState(equip.licenseState ?? "TX");
+      setVin(equip.vin ?? equip.serialNumber ?? "");
+      setLength(equip.length ? equip.length.replace("ft", "") : "");
+      setType(equip.type ?? "Flatbed");
+      setStatus(equip.status);
+      setAxles(equip.axles && equip.axles.length > 0 ? equip.axles : [{ weight: "", spacing: "—" }]);
+      setError("");
+    }
+  }, [equip]);
+
+  function save() {
+    if (!make.trim()) { setError("Make & Model is required."); return; }
+    const updated: EquipmentItem = {
+      ...equip!,
+      year,
+      make: [year, make].filter(Boolean).join(" "),
+      length: length ? `${length}ft` : undefined,
+      plate: `${licenseState} plate ${plate}`,
+      licenseState,
+      vin,
+      type,
+      status,
+      axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "—" : (a.spacing || "0") })),
+    };
+    updateTrailer(updated);
+    onClose();
+  }
+
+  if (!equip) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="w-4 h-4 text-primary" /> Edit Trailer — {equip.id}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          {error && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-3">{error}</div>}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Unit ID</label>
+              <Input value={equip.id} disabled className="bg-slate-50 font-mono text-sm" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Year</label>
+              <Input value={year} onChange={(e) => setYear(e.target.value)} placeholder="2024" />
+            </div>
+            <div className="space-y-1.5 col-span-2">
+              <label className="text-xs font-medium text-slate-700">Make & Model *</label>
+              <Input value={make} onChange={(e) => setMake(e.target.value)} placeholder="Fontaine RGN" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Trailer Length (ft)</label>
+              <Input value={length} onChange={(e) => setLength(e.target.value)} placeholder="55" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Trailer Type</label>
+              <Select value={type} onValueChange={setType}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {["RGN", "Lowboy", "Lowboy/RGN", "Step Deck", "Flatbed", "Extendable", "Other"].map((t) => (
+                    <SelectItem key={t} value={t}>{t}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">License Plate</label>
+              <Input value={plate} onChange={(e) => setPlate(e.target.value)} placeholder="AB1234" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">License State</label>
+              <Select value={licenseState} onValueChange={setLicenseState}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {LICENSE_STATES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5 col-span-2">
+              <label className="text-xs font-medium text-slate-700">Trailer VIN</label>
+              <Input value={vin} onChange={(e) => setVin(e.target.value)} placeholder="FNT2024RGN..." className="font-mono text-sm" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Status</label>
+              <Select value={status} onValueChange={setStatus}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Active">Active</SelectItem>
+                  <SelectItem value="Maintenance">Maintenance</SelectItem>
+                  <SelectItem value="Inactive">Inactive</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="border-t border-slate-100 pt-3">
+            <AxleEditor axles={axles} onChange={setAxles} />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={save} className="gap-2"><Pencil className="w-4 h-4" /> Save Changes</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -330,10 +605,6 @@ function AddTrailerModal({ open, onClose }: { open: boolean; onClose: () => void
 function AxleDetailModal({ eq, open, onClose }: { eq: EquipmentItem | null; open: boolean; onClose: () => void }) {
   if (!eq) return null;
   const axles = eq.axles ?? [];
-  const total = axles.reduce((sum, a) => {
-    const n = parseInt(a.weight.replace(/,/g, ""), 10);
-    return sum + (isNaN(n) ? 0 : n);
-  }, 0);
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -346,29 +617,22 @@ function AxleDetailModal({ eq, open, onClose }: { eq: EquipmentItem | null; open
           {axles.length === 0 ? (
             <p className="text-slate-400 text-sm italic">No axle data configured.</p>
           ) : (
-            <Table>
-              <TableHeader className="bg-slate-50">
-                <TableRow>
-                  <TableHead className="text-center w-16">Axle #</TableHead>
-                  <TableHead>Weight (lbs)</TableHead>
-                  <TableHead>Spacing</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {axles.map((a, i) => (
-                  <TableRow key={i}>
-                    <TableCell className="text-center font-medium">{i + 1}</TableCell>
-                    <TableCell className="font-mono">{a.weight}</TableCell>
-                    <TableCell className="text-slate-500">{a.spacing}</TableCell>
-                  </TableRow>
-                ))}
-                <TableRow className="bg-slate-50 font-semibold">
-                  <TableCell className="text-center">Total</TableCell>
-                  <TableCell className="font-mono font-bold text-slate-900">{total.toLocaleString()}</TableCell>
-                  <TableCell className="text-slate-400 text-xs">{axles.length} axles</TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 p-2 bg-slate-50 rounded-lg">
+                <span className="text-xs font-medium text-slate-700 w-16">Axle 1</span>
+                <span className="text-xs text-slate-500">Steer axle (no spacing)</span>
+              </div>
+              {axles.slice(1).map((a, i) => (
+                <div key={i} className="flex items-center gap-2 p-2 bg-slate-50 rounded-lg">
+                  <span className="text-xs font-medium text-slate-700 w-16">Axle {i + 1} → {i + 2}</span>
+                  <span className="text-xs text-slate-600 font-mono">{a.spacing || "—"}</span>
+                </div>
+              ))}
+              <div className="pt-1 text-xs text-slate-500 font-medium">
+                Total: {axles.length} axle{axles.length !== 1 ? "s" : ""}
+                {eq.mpg && <span className="ml-3">Avg MPG: {eq.mpg}</span>}
+              </div>
+            </div>
           )}
         </div>
         <DialogFooter>
@@ -389,6 +653,8 @@ export default function Equipment() {
   const [showAddTrailer, setShowAddTrailer] = useState(false);
   const [detailEquip, setDetailEquip] = useState<EquipmentItem | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [editTractor, setEditTractor] = useState<EquipmentItem | null>(null);
+  const [editTrailer, setEditTrailer] = useState<EquipmentItem | null>(null);
 
   function openDetail(eq: EquipmentItem) {
     setDetailEquip(eq);
@@ -429,6 +695,7 @@ export default function Equipment() {
                     <TableHead className="font-semibold text-slate-900">Make & Model</TableHead>
                     <TableHead className="font-semibold text-slate-900 hidden sm:table-cell">License Plate</TableHead>
                     <TableHead className="font-semibold text-slate-900 hidden md:table-cell">VIN</TableHead>
+                    <TableHead className="font-semibold text-slate-900 hidden lg:table-cell">MPG</TableHead>
                     <TableHead className="font-semibold text-slate-900">Axles</TableHead>
                     <TableHead className="font-semibold text-slate-900">Status</TableHead>
                     <TableHead className="text-right font-semibold text-slate-900">Actions</TableHead>
@@ -441,6 +708,7 @@ export default function Equipment() {
                       <TableCell className="font-medium text-slate-700">{tractor.make}</TableCell>
                       <TableCell className="text-slate-600 hidden sm:table-cell">{tractor.plate}</TableCell>
                       <TableCell className="text-slate-500 font-mono text-xs hidden md:table-cell">{tractor.vin ?? "—"}</TableCell>
+                      <TableCell className="text-slate-600 text-sm hidden lg:table-cell">{tractor.mpg ? `${tractor.mpg} mpg` : "—"}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
                           <Layers className="w-3.5 h-3.5 text-slate-400" />
@@ -456,19 +724,18 @@ export default function Equipment() {
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           <Button
-                            variant="ghost"
-                            size="sm"
+                            variant="ghost" size="sm"
                             className="text-slate-500 hover:text-slate-800 hover:bg-slate-100 text-xs h-7 px-2"
                             onClick={() => openDetail(tractor)}
                           >
                             View Axles
                           </Button>
                           <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-primary hover:text-primary/80 hover:bg-primary/10 text-xs h-7 px-2"
+                            variant="ghost" size="sm"
+                            className="text-primary hover:text-primary/80 hover:bg-primary/10 text-xs h-7 px-2 gap-1"
+                            onClick={() => setEditTractor(tractor)}
                           >
-                            Edit
+                            <Pencil className="w-3 h-3" /> Edit
                           </Button>
                         </div>
                       </TableCell>
@@ -501,7 +768,7 @@ export default function Equipment() {
                     <TableHead className="font-semibold text-slate-900">Type</TableHead>
                     <TableHead className="font-semibold text-slate-900">Make & Model</TableHead>
                     <TableHead className="font-semibold text-slate-900 hidden sm:table-cell">Length</TableHead>
-                    <TableHead className="font-semibold text-slate-900 hidden md:table-cell">License Plate</TableHead>
+                    <TableHead className="font-semibold text-slate-900 hidden md:table-cell">Trailer VIN</TableHead>
                     <TableHead className="font-semibold text-slate-900">Axles</TableHead>
                     <TableHead className="font-semibold text-slate-900">Status</TableHead>
                     <TableHead className="text-right font-semibold text-slate-900">Actions</TableHead>
@@ -518,7 +785,7 @@ export default function Equipment() {
                       </TableCell>
                       <TableCell className="font-medium text-slate-700">{trailer.make}</TableCell>
                       <TableCell className="text-slate-600 hidden sm:table-cell">{trailer.length ?? "—"}</TableCell>
-                      <TableCell className="text-slate-600 hidden md:table-cell">{trailer.plate}</TableCell>
+                      <TableCell className="text-slate-500 font-mono text-xs hidden md:table-cell">{trailer.vin ?? "—"}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
                           <Layers className="w-3.5 h-3.5 text-slate-400" />
@@ -534,19 +801,18 @@ export default function Equipment() {
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           <Button
-                            variant="ghost"
-                            size="sm"
+                            variant="ghost" size="sm"
                             className="text-slate-500 hover:text-slate-800 hover:bg-slate-100 text-xs h-7 px-2"
                             onClick={() => openDetail(trailer)}
                           >
                             View Axles
                           </Button>
                           <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-primary hover:text-primary/80 hover:bg-primary/10 text-xs h-7 px-2"
+                            variant="ghost" size="sm"
+                            className="text-primary hover:text-primary/80 hover:bg-primary/10 text-xs h-7 px-2 gap-1"
+                            onClick={() => setEditTrailer(trailer)}
                           >
-                            Edit
+                            <Pencil className="w-3 h-3" /> Edit
                           </Button>
                         </div>
                       </TableCell>
@@ -562,6 +828,8 @@ export default function Equipment() {
       <AddTractorModal open={showAddTractor} onClose={() => setShowAddTractor(false)} />
       <AddTrailerModal open={showAddTrailer} onClose={() => setShowAddTrailer(false)} />
       <AxleDetailModal eq={detailEquip} open={detailOpen} onClose={() => setDetailOpen(false)} />
+      <EditTractorModal equip={editTractor} open={!!editTractor} onClose={() => setEditTractor(null)} />
+      <EditTrailerModal equip={editTrailer} open={!!editTrailer} onClose={() => setEditTrailer(null)} />
     </div>
   );
 }

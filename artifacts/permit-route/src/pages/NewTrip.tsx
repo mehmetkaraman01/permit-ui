@@ -19,6 +19,16 @@ import {
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
+interface Stop {
+  id: string;
+  stopType: string;
+  address: string;
+  city: string;
+  state: string;
+  zip: string;
+  notes: string;
+}
+
 interface AxleRow {
   equipType: string;
   equipUnit: string;
@@ -33,8 +43,12 @@ interface FormData {
   permitTypes: string[];
   permitStartDate: string;
   contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  bolNumber: string;
   pickup: { address: string; city: string; state: string; zip: string };
   delivery: { address: string; city: string; state: string; zip: string };
+  stops: Stop[];
   selectedTractorId: string;
   selectedTrailerId: string;
   loadDescription: string;
@@ -48,6 +62,7 @@ interface FormData {
   statePermitDates: Record<string, string>;
   stateRouteInputs: Record<string, string>;
   permitRequested: Record<string, boolean>;
+  statePermitTypes: Record<string, string>;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -134,6 +149,72 @@ function getDefaultRouteText(abbr: string, pickupCity: string, deliveryCity: str
   const fn = ROUTE_TEXT_BY_STATE[abbr];
   return fn ? fn(pickupCity, deliveryCity) : `Route through ${abbr}`;
 }
+
+// ─── Address Suggestions ──────────────────────────────────────────────────────
+
+interface AddressSuggestion {
+  address: string;
+  city: string;
+  state: string;
+  zip: string;
+}
+
+const FAKE_ADDRESSES: AddressSuggestion[] = [
+  { address: "7975 Holderman St",       city: "Lewis Center", state: "OH", zip: "43035" },
+  { address: "5396 N Reese Ave",         city: "Fresno",       state: "CA", zip: "93722" },
+  { address: "1820 Industrial Blvd",     city: "Houston",      state: "TX", zip: "77029" },
+  { address: "900 Logistics Pkwy",       city: "Dallas",       state: "TX", zip: "75207" },
+  { address: "2200 Truck Route Rd",      city: "San Antonio",  state: "TX", zip: "78207" },
+  { address: "440 Commerce Blvd",        city: "El Paso",      state: "TX", zip: "79901" },
+  { address: "5500 Port Way",            city: "Oakland",      state: "CA", zip: "94601" },
+  { address: "1200 Freeway Dr",          city: "Los Angeles",  state: "CA", zip: "90058" },
+  { address: "800 Industrial Ave",       city: "Sacramento",   state: "CA", zip: "95811" },
+  { address: "330 Commerce Pkwy",        city: "Phoenix",      state: "AZ", zip: "85043" },
+  { address: "220 Mountain View Rd",     city: "Reno",         state: "NV", zip: "89501" },
+  { address: "440 Logistics Pkwy",       city: "Roanoke",      state: "VA", zip: "24018" },
+  { address: "900 Bayou Dr",             city: "Beaumont",     state: "TX", zip: "77702" },
+  { address: "1100 Warehouse Blvd",      city: "Albuquerque",  state: "NM", zip: "87102" },
+  { address: "2800 Distribution Dr",     city: "Denver",       state: "CO", zip: "80239" },
+  { address: "500 Harbor Rd",            city: "Portland",     state: "OR", zip: "97201" },
+  { address: "1400 Industrial Park Dr",  city: "Columbus",     state: "OH", zip: "43228" },
+  { address: "700 Freight Terminal Rd",  city: "Chicago",      state: "IL", zip: "60638" },
+  { address: "3300 Logistics Way",       city: "Kansas City",  state: "MO", zip: "64129" },
+  { address: "2500 Cargo Blvd",          city: "Salt Lake City", state: "UT", zip: "84104" },
+];
+
+// ─── State Permit Type Options ────────────────────────────────────────────────
+
+const STATE_PERMIT_TYPES: Record<string, string[]> = {
+  TX: ["Oversize/Overweight", "Oversize Only", "Overweight Only", "Super Heavy", "Annual Envelope", "Single Trip"],
+  CA: ["Single Trip", "Repetitive Permit", "Annual Permit", "Oversize", "Overweight", "Transportation Permit"],
+  NM: ["Single Trip", "Annual Permit", "Oversize", "Overweight", "Oversize/Overweight"],
+  AZ: ["Single Trip", "Class C", "Oversize", "Overweight", "Oversize/Overweight"],
+  NV: ["Single Trip", "Annual", "Overdimensional", "Oversize", "Overweight"],
+  OR: ["Single Trip", "Continuous Trip", "Extended Weight", "Oversize", "Overweight"],
+  OH: ["Single Trip", "Continuing Permit", "Superload", "Oversize", "Overweight"],
+  IN: ["Single Trip", "Annual", "Superload", "Oversize", "Overweight"],
+  IL: ["Single Trip", "Limited Continuous", "Superload", "Oversize", "Overweight"],
+  MO: ["Single Trip", "Annual", "Oversize", "Overweight"],
+  KS: ["Single Trip", "Annual", "Oversize", "Overweight"],
+  CO: ["Single Trip", "Annual", "Oversize", "Overweight"],
+  UT: ["Single Trip", "Annual", "Oversize", "Overweight"],
+  OK: ["Single Trip", "Annual", "Oversize", "Overweight"],
+  WY: ["Single Trip", "Annual", "Oversize", "Overweight"],
+  MT: ["Single Trip", "Annual", "Oversize", "Overweight"],
+  ID: ["Single Trip", "Annual", "Oversize", "Overweight"],
+  WI: ["Single Trip", "Annual", "Oversize", "Overweight"],
+  MN: ["Single Trip", "Annual", "Oversize", "Overweight"],
+  SD: ["Single Trip", "Annual", "Oversize", "Overweight"],
+};
+const DEFAULT_PERMIT_OPTIONS = ["Single Trip", "Oversize", "Overweight", "Oversize/Overweight"];
+
+// ─── Route Variant Presets ────────────────────────────────────────────────────
+
+const ROUTE_VARIANTS: Record<string, string[]> = {
+  "Southern Route": ["Ohio", "Indiana", "Illinois", "Missouri", "Oklahoma", "Texas", "New Mexico", "Arizona", "California"],
+  "Central Route":  ["Ohio", "Indiana", "Illinois", "Missouri", "Kansas", "Colorado", "Utah", "Nevada", "California"],
+  "Northern Route": ["Ohio", "Indiana", "Illinois", "Wisconsin", "Minnesota", "South Dakota", "Wyoming", "Montana", "Idaho", "Oregon", "California"],
+};
 
 const STEPS = [
   { id: 1, title: "Trip Info",          icon: Info },
@@ -514,6 +595,8 @@ export default function NewTrip() {
 
   const allTractors = useStore((s) => s.tractors);
   const allTrailers = useStore((s) => s.trailers);
+  const storeCompanies = useStore((s) => s.companies);
+  const selectedCompanyId = useStore((s) => s.selectedCompanyId);
   const activeTractors = allTractors.filter((t) => t.status === "Active");
   const activeTrailers = allTrailers.filter((t) => t.status === "Active");
 
@@ -523,8 +606,12 @@ export default function NewTrip() {
     permitTypes: ["Oversized", "Overweight"],
     permitStartDate: "2026-05-10",
     contactName: "Michael Carter",
+    contactEmail: "",
+    contactPhone: "",
+    bolNumber: "",
     pickup:   { address: "7975 Holderman St", city: "Lewis Center", state: "OH", zip: "43035" },
     delivery: { address: "5396 North Reese Avenue", city: "Fresno",  state: "CA", zip: "93722" },
+    stops: [],
     selectedTractorId: "T-104",
     selectedTrailerId: "RGN-55",
     loadDescription: "Komatsu Excavator PC490",
@@ -538,20 +625,30 @@ export default function NewTrip() {
     statePermitDates: {},
     stateRouteInputs: {},
     permitRequested: {},
+    statePermitTypes: {},
   });
 
   const update = (patch: Partial<FormData>) => setFormData((prev) => ({ ...prev, ...patch }));
 
-  // Auto-populate axle rows from selected equipment
+  // Prefill contact info from active company
+  useEffect(() => {
+    const company = storeCompanies.find((c) => c.id === selectedCompanyId);
+    if (company) update({ contactEmail: company.email, contactPhone: company.phone });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCompanyId]);
+
+  // Auto-populate axle rows (continuous numbering: trailer continues from tractor)
   useEffect(() => {
     const tractor = allTractors.find((t) => t.id === formData.selectedTractorId);
     const trailer = allTrailers.find((t) => t.id === formData.selectedTrailerId);
     const rows: AxleRow[] = [];
-    (tractor?.axles ?? []).forEach((a, i) => {
+    const tractorAxles = tractor?.axles ?? [];
+    const trailerAxles = trailer?.axles ?? [];
+    tractorAxles.forEach((a, i) => {
       rows.push({ equipType: "Tractor", equipUnit: tractor!.id, axleNum: i + 1, weight: a.weight, spacing: a.spacing });
     });
-    (trailer?.axles ?? []).forEach((a, i) => {
-      rows.push({ equipType: "Trailer", equipUnit: trailer!.id, axleNum: i + 1, weight: a.weight, spacing: a.spacing });
+    trailerAxles.forEach((a, i) => {
+      rows.push({ equipType: "Trailer", equipUnit: trailer!.id, axleNum: tractorAxles.length + i + 1, weight: a.weight, spacing: a.spacing });
     });
     update({ axleRows: rows });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -656,6 +753,13 @@ export default function NewTrip() {
 
 // ─── Step 1: Trip Information ─────────────────────────────────────────────────
 
+function Step1CompanyDisplay() {
+  const companies = useStore((s) => s.companies);
+  const selectedCompanyId = useStore((s) => s.selectedCompanyId);
+  const company = companies.find((c) => c.id === selectedCompanyId);
+  return <Input value={company?.name ?? "—"} disabled className="bg-slate-50 text-slate-700" />;
+}
+
 function Step1({ formData, update }: { formData: FormData; update: (p: Partial<FormData>) => void }) {
   const togglePermit = (type: string, checked: boolean) => {
     if (checked) update({ permitTypes: [...formData.permitTypes, type] });
@@ -686,11 +790,19 @@ function Step1({ formData, update }: { formData: FormData; update: (p: Partial<F
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-2">
             <label className="text-sm font-medium text-slate-700">Company</label>
-            <Input defaultValue="Lone Star Heavy Haul LLC" disabled className="bg-slate-50" />
+            <Step1CompanyDisplay />
           </div>
           <div className="space-y-2">
             <label className="text-sm font-medium text-slate-700">Contact Name</label>
             <Input value={formData.contactName} onChange={(e) => update({ contactName: e.target.value })} />
+          </div>
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-slate-700">Contact Email</label>
+            <Input type="email" value={formData.contactEmail} onChange={(e) => update({ contactEmail: e.target.value })} placeholder="permits@company.com" />
+          </div>
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-slate-700">Contact Phone</label>
+            <Input type="tel" value={formData.contactPhone} onChange={(e) => update({ contactPhone: e.target.value })} placeholder="000-000-0000" />
           </div>
         </div>
 
@@ -730,84 +842,221 @@ function Step1({ formData, update }: { formData: FormData; update: (p: Partial<F
   );
 }
 
+// ─── Address Autocomplete + Map Preview ──────────────────────────────────────
+
+function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Start typing address (3+ chars)…" }: {
+  value: string;
+  onChange: (v: string) => void;
+  onSuggestionSelect: (a: AddressSuggestion) => void;
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function close(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+
+  const suggestions = value.length >= 3
+    ? FAKE_ADDRESSES.filter((a) =>
+        `${a.address} ${a.city} ${a.state}`.toLowerCase().includes(value.toLowerCase())
+      ).slice(0, 6)
+    : [];
+
+  return (
+    <div ref={ref} className="relative">
+      <Input
+        value={value}
+        onChange={(e) => { onChange(e.target.value); setOpen(e.target.value.length >= 3); }}
+        onFocus={() => { if (value.length >= 3) setOpen(true); }}
+        placeholder={placeholder}
+        className="text-sm"
+      />
+      {open && suggestions.length > 0 && (
+        <div className="absolute z-30 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-48 overflow-y-auto">
+          {suggestions.map((a, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => { onSuggestionSelect(a); setOpen(false); }}
+              className="w-full text-left px-3 py-2.5 hover:bg-slate-50 border-b border-slate-50 last:border-0"
+            >
+              <p className="text-sm font-medium text-slate-800">{a.address}</p>
+              <p className="text-xs text-slate-500">{a.city}, {a.state} {a.zip}</p>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MapPreview({ address, city, state }: { address: string; city: string; state: string }) {
+  if (!city || !state) return null;
+  return (
+    <div className="flex items-center gap-2.5 py-2 px-3 bg-blue-50 border border-blue-100 rounded-lg">
+      <MapPin className="w-4 h-4 text-blue-500 shrink-0" />
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-blue-800 truncate">{address || city}</p>
+        <p className="text-xs text-blue-600">{city}, {state}</p>
+      </div>
+    </div>
+  );
+}
+
 // ─── Step 2: Pickup & Delivery ────────────────────────────────────────────────
 
 function Step2({ formData, update }: { formData: FormData; update: (p: Partial<FormData>) => void }) {
   const setPickup = (p: Partial<typeof formData.pickup>) => update({ pickup: { ...formData.pickup, ...p } });
   const setDelivery = (d: Partial<typeof formData.delivery>) => update({ delivery: { ...formData.delivery, ...d } });
 
+  function addStop() {
+    const s: Stop = { id: `stop-${Date.now()}`, stopType: "Delivery Stop", address: "", city: "", state: "", zip: "", notes: "" };
+    update({ stops: [...formData.stops, s] });
+  }
+  function removeStop(id: string) { update({ stops: formData.stops.filter((s) => s.id !== id) }); }
+  function updateStop(id: string, patch: Partial<Stop>) {
+    update({ stops: formData.stops.map((s) => s.id === id ? { ...s, ...patch } : s) });
+  }
+  const stopLetters = ["C", "D", "E", "F", "G"];
+
   return (
-    <div className="space-y-6 max-w-2xl animate-in fade-in slide-in-from-bottom-4">
+    <div className="space-y-5 max-w-2xl animate-in fade-in slide-in-from-bottom-4">
       <div>
         <h2 className="text-xl font-semibold mb-1">Pickup & Delivery</h2>
-        <p className="text-slate-500 text-sm">Where is the load starting and ending?</p>
+        <p className="text-slate-500 text-sm">Where is the load starting and ending? Optionally add intermediate stops.</p>
       </div>
 
-      <div className="space-y-6">
-        {/* Pickup */}
-        <div className="p-4 border border-emerald-200 rounded-xl bg-emerald-50/30 space-y-4">
-          <div className="flex items-center gap-2 mb-1">
-            <div className="w-7 h-7 rounded-full bg-emerald-500 flex items-center justify-center text-xs font-bold text-white">A</div>
+      <div className="space-y-3">
+        {/* ── Pickup ── */}
+        <div className="p-4 border border-emerald-200 rounded-xl bg-emerald-50/30 space-y-3">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-full bg-emerald-500 flex items-center justify-center text-xs font-bold text-white shrink-0">A</div>
             <h3 className="font-semibold text-slate-800">Pickup Location</h3>
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700">Pickup Address</label>
-            <Input value={formData.pickup.address} onChange={(e) => setPickup({ address: e.target.value })} />
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-slate-700">Address</label>
+            <AddressField
+              value={formData.pickup.address}
+              onChange={(v) => setPickup({ address: v })}
+              onSuggestionSelect={(a) => update({ pickup: { address: a.address, city: a.city, state: a.state, zip: a.zip } })}
+            />
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700">City</label>
-              <Input value={formData.pickup.city} onChange={(e) => setPickup({ city: e.target.value })} />
+          <div className="grid grid-cols-3 gap-2">
+            <div className="space-y-1 col-span-1">
+              <label className="text-xs font-medium text-slate-600">City</label>
+              <Input value={formData.pickup.city} onChange={(e) => setPickup({ city: e.target.value })} placeholder="Lewis Center" className="h-8 text-sm" />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700">State</label>
-                <Select value={formData.pickup.state} onValueChange={(v) => setPickup({ state: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {["TX","CA","AZ","NM","NV","OR","OH","IL"].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700">Zip</label>
-                <Input value={formData.pickup.zip} onChange={(e) => setPickup({ zip: e.target.value })} />
-              </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-600">State</label>
+              <Input value={formData.pickup.state} onChange={(e) => setPickup({ state: e.target.value })} placeholder="OH" maxLength={2} className="h-8 text-sm uppercase" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-600">ZIP</label>
+              <Input value={formData.pickup.zip} onChange={(e) => setPickup({ zip: e.target.value })} placeholder="43035" className="h-8 text-sm" />
             </div>
           </div>
+          <MapPreview address={formData.pickup.address} city={formData.pickup.city} state={formData.pickup.state} />
         </div>
 
-        {/* Delivery */}
-        <div className="p-4 border border-slate-300 rounded-xl bg-slate-900/5 space-y-4">
-          <div className="flex items-center gap-2 mb-1">
-            <div className="w-7 h-7 rounded-full bg-slate-900 flex items-center justify-center text-xs font-bold text-white">B</div>
+        {/* ── Intermediate Stops ── */}
+        {formData.stops.map((stop, idx) => (
+          <div key={stop.id} className="p-4 border border-amber-200 rounded-xl bg-amber-50/20 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-amber-500 flex items-center justify-center text-xs font-bold text-white shrink-0">
+                  {stopLetters[idx] ?? String.fromCharCode(67 + idx)}
+                </div>
+                <h3 className="font-semibold text-slate-800">Intermediate Stop {idx + 1}</h3>
+              </div>
+              <button type="button" onClick={() => removeStop(stop.id)} className="text-xs text-red-500 hover:text-red-700 font-medium flex items-center gap-1">
+                <X className="w-3.5 h-3.5" /> Remove
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Stop Type</label>
+              <select
+                value={stop.stopType}
+                onChange={(e) => updateStop(stop.id, { stopType: e.target.value })}
+                className="w-full h-8 text-sm px-2 rounded-md border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+              >
+                <option>Pickup Stop</option>
+                <option>Delivery Stop</option>
+                <option>Pickup &amp; Delivery Stop</option>
+                <option>Inspection Stop</option>
+                <option>Fuel Stop</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Address</label>
+              <AddressField
+                value={stop.address}
+                onChange={(v) => updateStop(stop.id, { address: v })}
+                onSuggestionSelect={(a) => updateStop(stop.id, { address: a.address, city: a.city, state: a.state, zip: a.zip })}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1 col-span-1">
+                <label className="text-xs font-medium text-slate-600">City</label>
+                <Input value={stop.city} onChange={(e) => updateStop(stop.id, { city: e.target.value })} placeholder="City" className="h-8 text-sm" />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-600">State</label>
+                <Input value={stop.state} onChange={(e) => updateStop(stop.id, { state: e.target.value })} maxLength={2} className="h-8 text-sm uppercase" />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-600">ZIP</label>
+                <Input value={stop.zip} onChange={(e) => updateStop(stop.id, { zip: e.target.value })} placeholder="00000" className="h-8 text-sm" />
+              </div>
+            </div>
+            <MapPreview address={stop.address} city={stop.city} state={stop.state} />
+          </div>
+        ))}
+
+        {/* ── Add Stop button ── */}
+        <button
+          type="button"
+          onClick={addStop}
+          className="w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed border-slate-300 rounded-xl text-sm font-medium text-slate-500 hover:border-amber-400 hover:text-amber-600 hover:bg-amber-50/30 transition-all"
+        >
+          <Plus className="w-4 h-4" /> Add Intermediate Stop
+        </button>
+
+        {/* ── Delivery ── */}
+        <div className="p-4 border border-slate-300 rounded-xl bg-slate-900/5 space-y-3">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-full bg-slate-900 flex items-center justify-center text-xs font-bold text-white shrink-0">
+              {formData.stops.length > 0 ? (stopLetters[formData.stops.length] ?? "Z") : "B"}
+            </div>
             <h3 className="font-semibold text-slate-800">Delivery Location</h3>
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700">Delivery Address</label>
-            <Input value={formData.delivery.address} onChange={(e) => setDelivery({ address: e.target.value })} />
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-slate-700">Address</label>
+            <AddressField
+              value={formData.delivery.address}
+              onChange={(v) => setDelivery({ address: v })}
+              onSuggestionSelect={(a) => update({ delivery: { address: a.address, city: a.city, state: a.state, zip: a.zip } })}
+            />
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700">City</label>
-              <Input value={formData.delivery.city} onChange={(e) => setDelivery({ city: e.target.value })} />
+          <div className="grid grid-cols-3 gap-2">
+            <div className="space-y-1 col-span-1">
+              <label className="text-xs font-medium text-slate-600">City</label>
+              <Input value={formData.delivery.city} onChange={(e) => setDelivery({ city: e.target.value })} placeholder="Fresno" className="h-8 text-sm" />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700">State</label>
-                <Select value={formData.delivery.state} onValueChange={(v) => setDelivery({ state: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {["TX","CA","AZ","NM","NV","OR","OH","IL"].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700">Zip</label>
-                <Input value={formData.delivery.zip} onChange={(e) => setDelivery({ zip: e.target.value })} />
-              </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-600">State</label>
+              <Input value={formData.delivery.state} onChange={(e) => setDelivery({ state: e.target.value })} placeholder="CA" maxLength={2} className="h-8 text-sm uppercase" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-600">ZIP</label>
+              <Input value={formData.delivery.zip} onChange={(e) => setDelivery({ zip: e.target.value })} placeholder="93722" className="h-8 text-sm" />
             </div>
           </div>
+          <MapPreview address={formData.delivery.address} city={formData.delivery.city} state={formData.delivery.state} />
         </div>
       </div>
     </div>
@@ -934,6 +1183,17 @@ function Step4({ formData, update }: { formData: FormData; update: (p: Partial<F
       </div>
 
       <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-slate-700">Load Pro ID</label>
+            <Input value={formData.loadProId} disabled className="bg-slate-50 font-mono text-sm text-slate-500" />
+          </div>
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-slate-700">BOL Number</label>
+            <Input value={formData.bolNumber} onChange={(e) => update({ bolNumber: e.target.value })} placeholder="e.g. BOL-2026-00421" />
+          </div>
+        </div>
+
         <div className="space-y-2">
           <label className="text-sm font-medium text-slate-700">
             Load Description <span className="text-red-500">*</span>
@@ -1001,11 +1261,13 @@ function Step5({ formData, update }: { formData: FormData; update: (p: Partial<F
     const tractor = allTractors.find((t) => t.id === formData.selectedTractorId);
     const trailer = allTrailers.find((t) => t.id === formData.selectedTrailerId);
     const rows: AxleRow[] = [];
-    (tractor?.axles ?? []).forEach((a, i) => {
+    const tractorAxles = tractor?.axles ?? [];
+    const trailerAxles = trailer?.axles ?? [];
+    tractorAxles.forEach((a, i) => {
       rows.push({ equipType: "Tractor", equipUnit: tractor!.id, axleNum: i + 1, weight: a.weight, spacing: a.spacing });
     });
-    (trailer?.axles ?? []).forEach((a, i) => {
-      rows.push({ equipType: "Trailer", equipUnit: trailer!.id, axleNum: i + 1, weight: a.weight, spacing: a.spacing });
+    trailerAxles.forEach((a, i) => {
+      rows.push({ equipType: "Trailer", equipUnit: trailer!.id, axleNum: tractorAxles.length + i + 1, weight: a.weight, spacing: a.spacing });
     });
     update({ axleRows: rows });
   };
@@ -1381,6 +1643,10 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
         ...formData.stateRouteInputs,
         [state]: formData.stateRouteInputs[state] ?? getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city),
       },
+      statePermitTypes: {
+        ...formData.statePermitTypes,
+        [state]: formData.statePermitTypes[state] ?? (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0],
+      },
     });
     setAddQuery("");
     setAddOpen(false);
@@ -1389,12 +1655,14 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
   const handleStatesDetected = (states: string[], _summary: string) => {
     const newRouteInputs = { ...formData.stateRouteInputs };
     const newPermitRequested = { ...formData.permitRequested };
+    const newPermitTypes = { ...formData.statePermitTypes };
     states.forEach((s) => {
       const abbr = STATE_ABBR[s] ?? s;
       if (!newRouteInputs[s]) newRouteInputs[s] = getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city);
       if (newPermitRequested[s] === undefined) newPermitRequested[s] = true;
+      if (!newPermitTypes[s]) newPermitTypes[s] = (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0];
     });
-    update({ selectedStates: states, stateRouteInputs: newRouteInputs, permitRequested: newPermitRequested });
+    update({ selectedStates: states, stateRouteInputs: newRouteInputs, permitRequested: newPermitRequested, statePermitTypes: newPermitTypes });
   };
 
   const setPermitDate = (state: string, val: string) =>
@@ -1403,16 +1671,49 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
   const setRouteInput = (state: string, val: string) =>
     update({ stateRouteInputs: { ...formData.stateRouteInputs, [state]: val } });
 
+  const setPermitType = (state: string, val: string) =>
+    update({ statePermitTypes: { ...formData.statePermitTypes, [state]: val } });
+
   const togglePermitRequested = (state: string, checked: boolean) =>
     update({ permitRequested: { ...formData.permitRequested, [state]: checked } });
 
   const anyPermitRequested = formData.selectedStates.some((s) => formData.permitRequested[s]);
+
+  const applyRouteVariant = (variantName: string) => {
+    const states = ROUTE_VARIANTS[variantName];
+    if (!states) return;
+    const newRouteInputs: Record<string, string> = {};
+    const newPermitRequested: Record<string, boolean> = {};
+    const newPermitTypes: Record<string, string> = {};
+    states.forEach((s) => {
+      const abbr = STATE_ABBR[s] ?? s;
+      newRouteInputs[s] = formData.stateRouteInputs[s] ?? getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city);
+      newPermitRequested[s] = formData.permitRequested[s] ?? true;
+      newPermitTypes[s] = formData.statePermitTypes[s] ?? (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0];
+    });
+    update({ selectedStates: states, stateRouteInputs: newRouteInputs, permitRequested: newPermitRequested, statePermitTypes: newPermitTypes });
+  };
 
   return (
     <div className="space-y-6 max-w-4xl animate-in fade-in slide-in-from-bottom-4">
       <div>
         <h2 className="text-xl font-semibold mb-1">State Information</h2>
         <p className="text-slate-500 text-sm">Pick a route — states are auto-detected in travel order. Check "Get Permit?" for each state you need filed.</p>
+      </div>
+
+      {/* Route Variant Presets */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-xs font-semibold text-slate-600 shrink-0">Quick Presets:</span>
+        {Object.keys(ROUTE_VARIANTS).map((name) => (
+          <button
+            key={name}
+            type="button"
+            onClick={() => applyRouteVariant(name)}
+            className="text-xs px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-primary/30 hover:text-primary transition-all font-medium text-slate-700"
+          >
+            {name}
+          </button>
+        ))}
       </div>
 
       {/* Full-width map */}
@@ -1507,6 +1808,7 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
                   <TableHead className="font-semibold text-slate-900 w-10 text-center">#</TableHead>
                   <TableHead className="font-semibold text-slate-900">State</TableHead>
                   <TableHead className="font-semibold text-slate-900">Permit Date</TableHead>
+                  <TableHead className="font-semibold text-slate-900">Permit Type</TableHead>
                   <TableHead className="font-semibold text-slate-900">Requested Route</TableHead>
                   <TableHead className="font-semibold text-slate-900 w-40">Filing Method</TableHead>
                   <TableHead className="font-semibold text-slate-900">Notes</TableHead>
@@ -1545,6 +1847,18 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
                           onChange={(e) => setPermitDate(state, e.target.value)}
                           disabled={!requested}
                         />
+                      </TableCell>
+                      <TableCell className="min-w-[160px]">
+                        <select
+                          value={formData.statePermitTypes[state] ?? ""}
+                          onChange={(e) => setPermitType(state, e.target.value)}
+                          disabled={!requested}
+                          className="h-8 w-full text-xs px-2 rounded-md border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 disabled:bg-slate-50"
+                        >
+                          {(STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS).map((opt) => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                        </select>
                       </TableCell>
                       <TableCell className="max-w-[240px]">
                         <Input
@@ -1714,8 +2028,11 @@ function Step8({ formData }: { formData: FormData }) {
 function Step9({ formData }: { formData: FormData }) {
   const allTractors = useStore((s) => s.tractors);
   const allTrailers = useStore((s) => s.trailers);
+  const companies = useStore((s) => s.companies);
+  const selectedCompanyId = useStore((s) => s.selectedCompanyId);
   const tractor = allTractors.find((t) => t.id === formData.selectedTractorId);
   const trailer = allTrailers.find((t) => t.id === formData.selectedTrailerId);
+  const activeCompany = companies.find((c) => c.id === selectedCompanyId);
   const totalAxleWt = axlesTotal(formData.axleRows);
 
   return (
@@ -1739,9 +2056,20 @@ function Step9({ formData }: { formData: FormData }) {
         <div className="space-y-3">
           <h3 className="font-semibold text-slate-900 border-b pb-2">Trip Details</h3>
           <div className="space-y-2 text-sm">
+            <div className="flex justify-between"><span className="text-slate-500">Company:</span><span className="font-medium text-right">{activeCompany?.name ?? "—"}</span></div>
             <div className="flex justify-between"><span className="text-slate-500">Trip Name:</span><span className="font-medium text-right">{formData.tripName}</span></div>
+            {formData.bolNumber && <div className="flex justify-between"><span className="text-slate-500">BOL Number:</span><span className="font-medium text-right">{formData.bolNumber}</span></div>}
             <div className="flex justify-between"><span className="text-slate-500">Permit Types:</span><span className="font-medium text-right">{formData.permitTypes.join(", ") || "—"}</span></div>
+            <div className="flex justify-between"><span className="text-slate-500">Contact:</span><span className="font-medium text-right">{formData.contactName}</span></div>
+            {formData.contactEmail && <div className="flex justify-between"><span className="text-slate-500">Email:</span><span className="font-medium text-right text-xs">{formData.contactEmail}</span></div>}
+            {formData.contactPhone && <div className="flex justify-between"><span className="text-slate-500">Phone:</span><span className="font-medium text-right">{formData.contactPhone}</span></div>}
             <div className="flex justify-between"><span className="text-slate-500">Pickup:</span><span className="font-medium text-right">{formData.pickup.city}, {formData.pickup.state}</span></div>
+            {formData.stops.map((stop, i) => (
+              <div key={stop.id} className="flex justify-between">
+                <span className="text-slate-500">Stop {i + 1}:</span>
+                <span className="font-medium text-right">{stop.city || stop.address || "—"}{stop.state ? `, ${stop.state}` : ""}</span>
+              </div>
+            ))}
             <div className="flex justify-between"><span className="text-slate-500">Delivery:</span><span className="font-medium text-right">{formData.delivery.city}, {formData.delivery.state}</span></div>
             <div className="flex justify-between"><span className="text-slate-500">Start Date:</span><span className="font-medium text-right">{formData.permitStartDate}</span></div>
           </div>
@@ -1759,6 +2087,7 @@ function Step9({ formData }: { formData: FormData }) {
                 {formData.isLegalLoad ? "Yes — Confirmed" : "Not Confirmed"}
               </span>
             </div>
+            {tractor?.mpg && <div className="flex justify-between"><span className="text-slate-500">Tractor MPG:</span><span className="font-medium">{tractor.mpg} mpg</span></div>}
             <div className="flex justify-between"><span className="text-slate-500">Total Axle Wt:</span><span className="font-medium">{totalAxleWt.toLocaleString()} lbs ({formData.axleRows.length} axles)</span></div>
           </div>
         </div>
@@ -1780,13 +2109,16 @@ function Step9({ formData }: { formData: FormData }) {
                       <span className="text-slate-400 text-xs w-4">{idx + 1}.</span>
                       <Badge className="bg-blue-600 text-white text-xs">{abbr}</Badge>
                     </div>
-                    <span className={`text-xs text-right leading-tight ${requested ? "font-medium text-slate-700" : "text-slate-400 italic"}`}>
-                      {requested
-                        ? rpaSupported
-                          ? "Permit Requested — RPA Supported"
-                          : "Permit Requested — Manual Filing"
-                        : "No Permit Requested"}
-                    </span>
+                    <div className="text-right">
+                      {requested ? (
+                        <>
+                          <p className="text-xs font-medium text-slate-700">{formData.statePermitTypes[state] ?? "Single Trip"}</p>
+                          <p className="text-[10px] text-slate-400">{rpaSupported ? "RPA Supported" : "Manual Filing"}</p>
+                        </>
+                      ) : (
+                        <span className="text-xs text-slate-400 italic">No Permit Requested</span>
+                      )}
+                    </div>
                   </div>
                 );
               })

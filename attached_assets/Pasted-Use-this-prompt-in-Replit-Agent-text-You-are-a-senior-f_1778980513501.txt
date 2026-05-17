@@ -1,0 +1,652 @@
+Use this prompt in **Replit Agent**:
+
+```text
+You are a senior frontend engineer and product designer.
+
+I already have an existing PermitRoute AI React/Tailwind prototype. Do NOT rebuild the app from scratch. Do NOT remove or redesign existing working features. Make the updates below on top of the existing UI.
+
+Important:
+- Preserve current layout, navigation, dashboards, trip wizard, annual permit logic, RPA screens, documents page, AI preview, support form, and fake data.
+- Keep the existing design style.
+- Add/update features carefully without breaking existing behavior.
+- This is still a frontend/demo prototype. Use fake/in-memory data unless existing storage is already available.
+- Make all new UI responsive and demo-ready.
+
+Product context:
+PermitRoute AI is a truck permit automation platform. A user can manage one or more trucking companies, create trips, select tractors/trailers, enter pickup/delivery/stops, calculate route states, select permit needs per state, check annual permits, and create RPA filing jobs for states requiring new permits.
+
+==================================================
+1. MULTI-COMPANY USER SUPPORT
+==================================================
+
+Current issue:
+One user currently seems tied to one company.
+
+New requirement:
+One logged-in user should be able to manage multiple companies.
+
+Add a company selector near the top-left of the app, preferably in the sidebar/header area near the user information.
+
+Show:
+- User name
+- User role
+- Selected company
+- Company selector dropdown / combo box
+
+Example user:
+Name: Mehmet Karaman
+Role: Carrier Admin
+
+Example companies:
+1. Lone Star Heavy Haul LLC
+2. Blue Ridge Transport Inc.
+3. Pacific Crane Movers
+4. Gulf Coast Haulers
+5. Sierra Oversize Logistics
+
+UI options:
+- A searchable company combo box is acceptable.
+- Better alternative: company switcher dropdown similar to Slack/GitHub workspace switcher.
+- Show company logo/avatar initials if easy.
+
+Behavior:
+- When user changes selected company, the entire app context should update.
+- Dashboard, trips, equipment, annual permits, documents, and company profile should refresh based on selected company.
+- Use fake company-scoped data.
+- Show a small loading/refresh transition if possible.
+- Do not require page reload, but the UI should clearly update.
+
+Example:
+If selected company = Lone Star Heavy Haul LLC:
+- Show Lone Star trucks/trailers/trips/permits.
+
+If selected company = Pacific Crane Movers:
+- Show Pacific Crane fake trucks/trailers/trips/permits.
+
+Acceptance criteria:
+- Company selector visible near top-left.
+- User info visible near selector.
+- Switching company updates visible data across pages.
+- Existing navigation still works.
+
+==================================================
+2. EQUIPMENT → ADD/EDIT TRACTOR UPDATES
+==================================================
+
+Update tractor add/edit form.
+
+Important:
+The form should work both from:
+- Equipment → Tractors page
+- New Trip → Equipment Information tab → Add New Tractor modal
+
+2.1 Remove axle weight inputs
+Current axle rows may have:
+- weight
+- spacing
+
+Change tractor axle input to only use spacing.
+
+Remove axle weight from tractor add/edit form.
+
+2.2 Axle spacing labels should be ordered
+When user adds axle spacing fields, labels should automatically show ordered axle spacing labels.
+
+Use labels like:
+- Axle 1
+- Axle 2
+- Axle 3
+- Axle 4
+
+But since spacing is between axles, display helper text clearly.
+
+Preferred UI:
+For tractor axle spacing section:
+
+Axle Spacing Configuration
+- Axle 1 to Axle 2 spacing: [ __ ft ] [ __ in ]
+- Axle 2 to Axle 3 spacing: [ __ ft ] [ __ in ]
+- Axle 3 to Axle 4 spacing: [ __ ft ] [ __ in ]
+
+If current UI is simpler, use:
+- Axle 1 Spacing
+- Axle 2 Spacing
+- Axle 3 Spacing
+
+But make the labels ordered and clear.
+
+2.3 Add Average MPG field
+Add a new textbox:
+
+Label:
+Average MPG
+
+Default value:
+6.5
+
+Purpose:
+We will use it later to calculate average fuel/gas consumption. Do not calculate fuel cost now.
+
+Validation:
+- Allow decimal values.
+- Default to 6.5.
+- Show helper text: “Used later for fuel cost estimates.”
+
+2.4 Edit tractor
+When user clicks Edit in tractor list:
+- Open the same tractor form as a modal.
+- Pre-fill current tractor data.
+- User can update tractor data.
+- Save updates fake/in-memory tractor record.
+- Updated data should immediately show in list and combo boxes.
+
+Tractor form fields:
+- Unit Number
+- Year
+- Make
+- License Plate
+- License State
+- VIN
+- Average MPG, default 6.5
+- Status
+- Axle spacing configuration
+- Save / Cancel
+
+Acceptance criteria:
+- No axle weight inputs on tractor form.
+- Average MPG exists and defaults to 6.5.
+- Axle fields are ordered.
+- Edit opens modal and updates tractor.
+
+==================================================
+3. EQUIPMENT → ADD/EDIT TRAILER UPDATES
+==================================================
+
+Update trailer add/edit form.
+
+Important:
+The form should work both from:
+- Equipment → Trailers page
+- New Trip → Equipment Information tab → Add New Trailer modal
+
+3.1 Remove axle weight inputs
+Current axle rows may have:
+- weight
+- spacing
+
+Change trailer axle input to only use spacing.
+
+Remove axle weight from trailer add/edit form.
+
+3.2 Axle spacing labels should be ordered
+Trailer axle labels should be ordered like:
+- Axle 1
+- Axle 2
+- Axle 3
+- Axle 4
+
+Preferred display:
+- Axle 1 to Axle 2 spacing: [ __ ft ] [ __ in ]
+- Axle 2 to Axle 3 spacing: [ __ ft ] [ __ in ]
+- Axle 3 to Axle 4 spacing: [ __ ft ] [ __ in ]
+
+3.3 Replace Serial Number with VIN Number
+Current trailer form has:
+Serial Number
+
+Replace with:
+VIN Number
+
+Use field name/label:
+Trailer VIN
+
+Update trailer list and details to show VIN instead of Serial Number.
+
+3.4 Edit trailer
+When user clicks Edit in trailer list:
+- Open the same trailer form as a modal.
+- Pre-fill current trailer data.
+- User can update trailer data.
+- Save updates fake/in-memory trailer record.
+- Updated data should immediately show in list and combo boxes.
+
+Trailer form fields:
+- Unit Number
+- Year
+- Make
+- License Plate
+- License State
+- Trailer VIN
+- Trailer Length
+- Trailer Type
+- Status
+- Axle spacing configuration
+- Save / Cancel
+
+Acceptance criteria:
+- No axle weight inputs on trailer form.
+- Serial Number replaced with Trailer VIN.
+- Axle fields are ordered.
+- Edit opens modal and updates trailer.
+
+==================================================
+4. NEW TRIP PAGE — TRIP INFO UPDATES
+==================================================
+
+Update New Trip → Trip Information tab.
+
+4.1 Contact email and phone should default from selected company
+Fields:
+- Contact Email
+- Contact Phone
+
+Behavior:
+- If selected company has email/phone, prefill these fields.
+- User can still edit them for this trip.
+- If user switches company, default contact info should update for new trip.
+- Do not overwrite manually typed values unless starting a new trip.
+
+Example:
+Company Profile:
+Email: permits@lonestarheavyhaul.com
+Phone: 214-555-0198
+
+Trip Info defaults:
+Contact Email = permits@lonestarheavyhaul.com
+Contact Phone = 214-555-0198
+
+4.2 Keep existing Load Pro ID behavior
+Load Pro ID should still be auto-generated and read-only at the top of the tab.
+
+4.3 Keep permit type checkboxes
+Permit types should remain checkboxes:
+- Oversized
+- Overweight
+- Overheight
+- Overhang
+
+==================================================
+5. NEW TRIP PAGE — PICKUP / DELIVERY / STOPS UPDATES
+==================================================
+
+Update Pickup & Delivery tab.
+
+5.1 Address autocomplete after 3 characters
+For Pickup and Delivery address fields:
+- After user types 3 characters, show autocomplete suggestions.
+- Use fake local address data in the prototype.
+- Suggestions should appear in a dropdown.
+- Selecting suggestion fills address fields.
+
+Example:
+If user types:
+797
+
+Show suggestions:
+- 7975 Holdermans Street, Columbus, OH 43035
+- 7970 Industrial Pkwy, Dallas, TX 75207
+- 797 Truck Route Blvd, Houston, TX 77029
+- 7975 Logistics Way, Fresno, CA 93725
+
+Fake address dataset should include at least 15 addresses.
+
+Fields can be either:
+- single full address field
+or
+- street/city/state/zip fields,
+but autocomplete should make it easy.
+
+5.2 Map next to Pickup and Delivery
+For both Pickup and Delivery:
+- Add a small map preview panel on the right.
+- When address is selected, pin the target address on the map.
+- If real Google Maps is not configured, use a polished fake map placeholder.
+- Show marker and address label.
+
+Layout:
+Left side: address fields
+Right side: small map card
+
+5.3 Add/remove stops
+User should be able to add multiple stops between pickup and delivery.
+
+Add button:
++ Add Stop
+
+Each stop should have:
+- Stop type dropdown:
+  - Pickup Stop
+  - Delivery Stop
+  - Pickup & Delivery Stop
+- Address autocomplete
+- Small map preview
+- Notes optional
+- Remove Stop button
+
+Example workflow:
+Pickup: Columbus, OH
+Stop 1: Delivery in Dallas, TX
+Stop 2: Pickup in Dallas, TX
+Delivery: New York, NY
+
+The route should support:
+Pickup → Stop 1 → Stop 2 → Delivery
+
+5.4 Stops should affect route states
+When stops are added or removed:
+- Recalculate fake route states.
+- State Information tab should update all route states in order.
+- Preserve existing route state table behavior:
+  - all states visible
+  - checkboxes enabled
+  - deduplicated by first appearance
+  - route order preserved
+  - Review & Submit shows all states
+
+Acceptance criteria:
+- Pickup and Delivery have autocomplete.
+- Pickup and Delivery have map previews.
+- User can add/remove multiple stops.
+- Each stop has autocomplete and map preview.
+- Route state list updates based on pickup/stops/delivery.
+
+==================================================
+6. NEW TRIP PAGE — LOAD TAB UPDATES
+==================================================
+
+Update Load Information tab.
+
+6.1 Load number should come from Trip Info
+Show Load Pro ID from Trip Information tab in Load tab.
+
+It should be read-only.
+
+Label:
+Load Pro ID
+
+6.2 Add BOL number next to Load Pro ID
+Add a BOL Number input on the right side of Load Pro ID.
+
+Layout:
+Left: Load Pro ID, read-only
+Right: BOL Number, editable
+
+Example:
+Load Pro ID: LOAD-2026-008829
+BOL Number: BOL-445812
+
+6.3 Keep previous load requirements
+- Load Description is mandatory.
+- Trailer Type and Loading Configuration should remain removed if already removed.
+- Keep Machinery Make, Model, Serial Number(s), Number of Pieces if present.
+
+==================================================
+7. NEW TRIP PAGE — AXLE TAB UPDATES
+==================================================
+
+Update Axle Information tab.
+
+7.1 Axle spacing should be ordered across tractor + trailer
+The axle spacing should be listed in a continuous sequence across the whole vehicle combination.
+
+Important:
+Trailer axle numbering should continue after tractor axle numbering.
+It should NOT restart from 1.
+
+Example:
+Selected tractor has 3 axles.
+Selected trailer has 4 axles.
+
+Display:
+- Axle 1 to Axle 2 spacing — Tractor
+- Axle 2 to Axle 3 spacing — Tractor
+- Axle 3 to Axle 4 spacing — Tractor to Trailer transition
+- Axle 4 to Axle 5 spacing — Trailer
+- Axle 5 to Axle 6 spacing — Trailer
+- Axle 6 to Axle 7 spacing — Trailer
+
+Do not show:
+Tractor Axle 1, 2, 3 and Trailer Axle 1, 2, 3 separately.
+
+7.2 Axle source
+Axle spacing should come from selected tractor and selected trailer equipment records.
+
+Behavior:
+- When tractor and trailer are selected, combine axle spacing.
+- Allow user to edit spacing for this trip if needed.
+- Include Reset From Equipment button.
+
+7.3 Legal Load checkbox
+Keep Legal Load checkbox at top of Axle tab.
+
+7.4 Remove axle weight if still present from this tab if it conflicts with new model
+The latest requirement focuses on spacing. If there is still axle weight in Axle tab, do not make it the primary input. Keep total weight in Dimensions tab.
+
+Acceptance criteria:
+- Continuous axle numbering from tractor through trailer.
+- Trailer numbering does not restart.
+- Spacing comes from selected equipment.
+- Reset From Equipment works.
+
+==================================================
+8. NEW TRIP PAGE — STATE INFORMATION UPDATES
+==================================================
+
+Keep existing behavior:
+- all route states shown in order
+- checkbox enabled per state
+- at least one state selected
+- deduplication preserves route order
+- Review & Submit shows all route states
+
+Add new requirement:
+
+8.1 Permit type per state
+For every selected state, user should be able to pick permit type for that state.
+
+State permit types vary by state.
+
+For prototype, create fake but realistic permit type options per state.
+
+Texas permit types:
+- Oversize
+- Overweight
+- Oversize/Overweight
+- Super Heavy
+- Annual Envelope
+- Single Trip
+
+California permit types:
+- Oversize
+- Overweight
+- Transportation Permit
+- Single Trip
+- Repetitive Permit
+- Annual Permit
+
+New Mexico permit types:
+- Oversize
+- Overweight
+- Oversize/Overweight
+- Single Trip
+- Annual Permit
+
+Arizona permit types:
+- Oversize
+- Overweight
+- Oversize/Overweight
+- Class C
+- Single Trip
+
+Nevada permit types:
+- Oversize
+- Overweight
+- Single Trip
+- Annual
+- Overdimensional
+
+Oregon permit types:
+- Single Trip
+- Continuous Trip
+- Oversize
+- Overweight
+- Extended Weight
+
+Ohio permit types:
+- Single Trip
+- Continuing Permit
+- Oversize
+- Overweight
+- Superload
+
+Illinois permit types:
+- Single Trip
+- Limited Continuous Operation
+- Oversize
+- Overweight
+- Superload
+
+UI:
+In State Route Table, add a column:
+State Permit Type
+
+For each selected state:
+- Show dropdown/multiselect for permit type.
+- Options should change based on state.
+- If state is unchecked, disable permit type selector and show “No permit requested.”
+
+Validation:
+- If state is checked, permit type is required.
+- If checked state has no permit type, show validation:
+  “Select permit type for [State].”
+
+8.2 Map route drag/drop behavior
+User should be able to drag/drop route on the map and route states should update.
+
+Since this is a prototype:
+- If real drag/drop route is not implemented, simulate it.
+- Add button on the map:
+  “Simulate Route Change”
+- Or allow user to choose route variant:
+  - Southern Route
+  - Central Route
+  - Northern Route
+
+When route changes:
+- Update route states in State Route Table.
+- Preserve selected states where possible.
+- Add/remove states based on route.
+- Keep route order.
+
+Example route variants for Houston, TX → Fresno, CA:
+
+Southern Route:
+TX → NM → AZ → CA
+
+Central Route:
+TX → OK → NM → AZ → CA
+
+Northern Route:
+TX → OK → KS → CO → UT → NV → CA
+
+When user chooses route variant or clicks simulate route change:
+- State Route Table updates.
+- Requested Route text updates per state.
+- Review & Submit updates all route states.
+
+Acceptance criteria:
+- Each state has state-specific permit type options.
+- Permit type required for checked states.
+- Route map can simulate drag/drop route change.
+- State list updates after route change.
+- Existing checkboxes and state selection logic still works.
+
+==================================================
+9. REVIEW & SUBMIT UPDATES
+==================================================
+
+Update Review & Submit page to include all new fields:
+
+Show:
+- Selected company
+- User name
+- Load Pro ID
+- BOL Number
+- Permit type checkboxes from Trip Info
+- Pickup address
+- Delivery address
+- Stops in order
+- Selected tractor
+- Selected trailer
+- Average MPG from tractor
+- Load description
+- Legal Load checkbox result
+- Continuous axle spacing summary
+- Dimension summary
+- All route states in order
+- State selected/unselected status
+- State-specific permit type selection
+- Requested route per state
+- Permit coverage results
+- Which states create RPA jobs
+- Which states are covered by annual permits
+- Which states are manual/future automation
+
+Example Review Route States:
+1. TX — Permit Requested — Permit Type: Oversize/Overweight — Covered by Annual Permit
+2. NM — No Permit Requested — route passes through state
+3. AZ — Permit Requested — Permit Type: Single Trip — Manual/Future Automation
+4. CA — Permit Requested — Permit Type: Transportation Permit — RPA Filing Required
+
+==================================================
+10. QUALITY / NON-BREAKING REQUIREMENTS
+==================================================
+
+Do not change or break:
+- dashboard
+- trip detail
+- annual permit exact truck + trailer rule
+- RPA jobs
+- RPA monitor
+- support form
+- documents page
+- AI route analysis preview
+- existing responsive layout
+- existing fake data unless adding company-scoped data
+
+Make sure:
+- all new fields are included in fake state
+- forms remain responsive
+- modals are reusable
+- search/autocomplete is smooth
+- no console errors
+- no broken buttons
+- all wizard Next/Back behavior still works
+- validation messages are clear
+
+==================================================
+ACCEPTANCE CRITERIA SUMMARY
+==================================================
+
+A. User can switch between multiple companies from top-left company switcher.
+B. User info is visible near company switcher.
+C. Company switch refreshes page data.
+D. Tractor add/edit form has spacing only, no weight.
+E. Tractor has Average MPG default 6.5.
+F. Trailer add/edit form has spacing only, no weight.
+G. Trailer uses VIN instead of Serial Number.
+H. Equipment edit opens modal and updates data.
+I. Trip contact email/phone defaults from selected company.
+J. Pickup/Delivery address autocomplete works after 3 characters.
+K. Pickup/Delivery have map preview with pinned address.
+L. User can add/remove multiple stops with autocomplete and map preview.
+M. Load tab shows read-only Load Pro ID and editable BOL Number.
+N. Axle tab shows continuous axle spacing order across tractor + trailer.
+O. State tab allows permit type selection per state with state-specific options.
+P. Map can simulate route drag/drop or route variant change.
+Q. State list updates when route changes.
+R. Review page shows all selected/unselected states and state permit types.
+S. Existing app features remain unchanged.
+
+Please implement these updates carefully on top of the existing UI.
+```
