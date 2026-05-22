@@ -1,0 +1,406 @@
+Use this prompt in **Replit Agent**:
+
+````text
+You are a senior frontend engineer working on an existing React/Tailwind prototype called “PermitRoute AI”.
+
+Do NOT rebuild the app from scratch.
+Do NOT remove or redesign existing working features.
+Only update Pickup, Delivery, and Additional Stop address fields to use Google Places Autocomplete.
+
+Keep all existing UI, wizard steps, trip logic, route state table, annual permit logic, RPA logic, equipment logic, dashboard, and support form unchanged.
+
+==================================================
+GOOGLE PLACES AUTOCOMPLETE FOR PICKUP / DELIVERY / STOPS
+==================================================
+
+Goal:
+Replace the fake address autocomplete with Google Places Autocomplete for:
+
+1. Pickup address
+2. Delivery address
+3. Additional stop addresses
+
+User should be able to type an address, see Google Places suggestions, select one, and have the form populated with structured address data and map pin information.
+
+==================================================
+1. GOOGLE MAPS API KEY
+==================================================
+
+Do not hardcode API keys.
+
+Use environment variable:
+
+```env
+VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key_here
+````
+
+If this project is not using Vite, use the correct environment variable convention for the existing Replit project.
+
+If the API key is missing, the app must not crash.
+
+Show a friendly message:
+
+“Google Places Autocomplete is not configured. Add VITE_GOOGLE_MAPS_API_KEY to enable live address search.”
+
+==================================================
+2. CREATE REUSABLE ADDRESS COMPONENT
+====================================
+
+Create a reusable component:
+
+```tsx
+<GooglePlacesAddressInput
+  label="Pickup Address"
+  value={pickupAddress}
+  onChange={setPickupAddress}
+  required
+/>
+```
+
+For stops:
+
+```tsx
+<GooglePlacesAddressInput
+  label={`Stop ${index + 1} Address`}
+  value={stop.address}
+  onChange={(address) => updateStopAddress(stop.id, address)}
+  required
+/>
+```
+
+The component should support:
+
+* label
+* value
+* onChange
+* required
+* error message
+* disabled state if needed
+
+==================================================
+3. SELECTED ADDRESS DATA MODEL
+==============================
+
+When a user selects a Google suggestion, store the selected address in this shape:
+
+```ts
+type SelectedAddress = {
+  fullAddress: string;
+  street?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
+  country?: string;
+  latitude?: number;
+  longitude?: number;
+  googlePlaceId?: string;
+};
+```
+
+Use this model for:
+
+```ts
+pickupAddress: SelectedAddress
+deliveryAddress: SelectedAddress
+stops: Array<{
+  id: string;
+  stopType: "Pickup Stop" | "Delivery Stop" | "Pickup & Delivery Stop";
+  address: SelectedAddress;
+  notes?: string;
+}>
+```
+
+==================================================
+4. AUTOCOMPLETE BEHAVIOR
+========================
+
+When user types at least 3 characters:
+
+* show Google Places suggestions
+* debounce input by 300–500ms if using a custom implementation
+* show loading state
+* show 5–8 suggestions
+* user selects one suggestion
+* fill the input with formatted address
+* save place_id
+* fetch/parse place details
+* save latitude and longitude
+* save city/state/ZIP when available
+
+Bias results toward the United States.
+
+Restrict suggestions to addresses if possible.
+
+Suggestion row should show:
+
+```text
+7975 Holdermans Street
+Columbus, OH 43035
+```
+
+==================================================
+5. UPDATE PICKUP & DELIVERY TAB
+===============================
+
+In New Trip → Pickup & Delivery tab:
+
+Replace existing Pickup address field with GooglePlacesAddressInput.
+
+Replace existing Delivery address field with GooglePlacesAddressInput.
+
+Keep existing layout and design as much as possible.
+
+Pickup:
+
+* required
+* Google Places Autocomplete
+* map preview with pickup pin
+
+Delivery:
+
+* required
+* Google Places Autocomplete
+* map preview with delivery pin
+
+If selected address has latitude/longitude, show it in small muted text for demo purposes:
+
+```text
+Lat: 29.7604, Lng: -95.3698
+```
+
+==================================================
+6. ADDITIONAL STOPS
+===================
+
+Keep existing Add Stop / Remove Stop behavior.
+
+Each stop should include:
+
+* Stop Type dropdown:
+
+  * Pickup Stop
+  * Delivery Stop
+  * Pickup & Delivery Stop
+* Google Places Autocomplete address input
+* small map preview with stop pin
+* notes field
+* Remove Stop button
+
+When stop is added:
+
+* create empty stop row
+* address field uses GooglePlacesAddressInput
+* map preview says:
+  “Select address to show map pin.”
+
+When stop is removed:
+
+* remove stop from state
+* trigger existing route-state refresh logic if available
+
+==================================================
+7. MAP PIN PREVIEW
+==================
+
+For Pickup:
+
+* show small map card on right
+* pin selected pickup location
+* label marker as “Pickup”
+
+For Delivery:
+
+* show small map card on right
+* pin selected delivery location
+* label marker as “Delivery”
+
+For each Stop:
+
+* show small map card
+* pin selected stop location
+* label marker:
+
+  * Stop 1
+  * Stop 2
+  * etc.
+
+If real Google Maps rendering is already configured, use it.
+
+If not configured, use a clean placeholder map card, but keep code structured so Google Maps can be enabled by API key.
+
+==================================================
+8. VALIDATION
+=============
+
+Pickup address:
+
+* required
+* if blank, show:
+  “Pickup address is required.”
+
+Delivery address:
+
+* required
+* if blank, show:
+  “Delivery address is required.”
+
+Stop address:
+
+* required when a stop exists
+* if blank, show:
+  “Stop address is required.”
+
+If user typed text but did not select a Google suggestion, show:
+
+“Please select an address from the suggestions.”
+
+Do not block existing manual fallback unless the current app already supports manual entry.
+
+==================================================
+9. ROUTE STATE TABLE INTEGRATION
+================================
+
+After Pickup, Delivery, or Stops change:
+
+* refresh existing route state table logic
+* preserve existing behavior:
+
+  * all route states shown in travel order
+  * checkbox enabled per state
+  * deduplicate states while preserving first appearance
+  * Review & Submit shows all route states
+  * selected states are used for permit coverage and RPA logic
+
+If real route calculation is not available yet:
+
+* keep existing fake route calculation
+* use selected Google address city/state as inputs
+
+Example:
+
+Pickup:
+Houston, TX
+
+Delivery:
+Fresno, CA
+
+Expected route states:
+TX → NM → AZ → CA
+
+If stops are added:
+
+Pickup:
+Columbus, OH
+
+Stop 1:
+Dallas, TX
+
+Delivery:
+New York, NY
+
+Route states should update using existing/fake route generator.
+
+==================================================
+10. REVIEW & SUBMIT PAGE UPDATE
+===============================
+
+Review page should show selected Google Places addresses.
+
+Show:
+
+Pickup:
+
+* full address
+* city/state/ZIP
+* latitude/longitude if available
+* Google place_id if available
+
+Delivery:
+
+* full address
+* city/state/ZIP
+* latitude/longitude if available
+* Google place_id if available
+
+Stops:
+
+* stop order
+* stop type
+* full address
+* city/state/ZIP
+* latitude/longitude if available
+* Google place_id if available
+
+Do not remove existing review sections.
+
+==================================================
+11. IMPLEMENTATION OPTIONS
+==========================
+
+Use one of these depending on the current project setup:
+
+Option A:
+Use `@react-google-maps/api` with Places library.
+
+Option B:
+Use Google Maps JavaScript API directly.
+
+Option C:
+If neither package exists, install the lightest reliable package and keep the implementation simple.
+
+Preferred:
+Use `@react-google-maps/api` if it fits the existing project.
+
+Make sure the Places library is loaded:
+
+```ts
+libraries={["places"]}
+```
+
+==================================================
+12. DO NOT CHANGE UNRELATED FEATURES
+====================================
+
+Do not change:
+
+* dashboard
+* trips list
+* trip detail page
+* company switcher
+* equipment combo boxes
+* add/edit tractor modal
+* add/edit trailer modal
+* axle tab
+* dimension tab
+* load information tab
+* annual permit exact truck + trailer logic
+* state route table behavior except refreshing after address changes
+* RPA monitor
+* admin dashboard
+* documents page
+* AI route analysis page
+* support form
+
+==================================================
+13. ACCEPTANCE CRITERIA
+=======================
+
+A. Pickup address uses Google Places Autocomplete.
+B. Delivery address uses Google Places Autocomplete.
+C. Additional stop address uses Google Places Autocomplete.
+D. Suggestions appear after 3+ characters.
+E. Selecting a suggestion fills structured address data.
+F. Selected address stores formatted address, place_id, city, state, ZIP, latitude, longitude where available.
+G. Pickup map preview updates after address selection.
+H. Delivery map preview updates after address selection.
+I. Stop map preview updates after address selection.
+J. Missing API key does not crash app.
+K. Environment variable is used for API key.
+L. Review page displays selected Google address details.
+M. Existing route state table behavior remains unchanged.
+N. Existing dashboard, equipment, annual permit, RPA, and support form features remain unchanged.
+
+Please implement only this Google Places Autocomplete update for Pickup, Delivery, and Additional Stop addresses.
+
+```
+```

@@ -19,6 +19,16 @@ import {
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
+interface AddressValue {
+  address: string;
+  city: string;
+  state: string;
+  zip: string;
+  latitude?: number;
+  longitude?: number;
+  googlePlaceId?: string;
+}
+
 interface Stop {
   id: string;
   stopType: string;
@@ -27,6 +37,9 @@ interface Stop {
   state: string;
   zip: string;
   notes: string;
+  latitude?: number;
+  longitude?: number;
+  googlePlaceId?: string;
 }
 
 interface AxleRow {
@@ -46,8 +59,8 @@ interface FormData {
   contactEmail: string;
   contactPhone: string;
   bolNumber: string;
-  pickup: { address: string; city: string; state: string; zip: string };
-  delivery: { address: string; city: string; state: string; zip: string };
+  pickup: AddressValue;
+  delivery: AddressValue;
   stops: Stop[];
   selectedTractorId: string;
   selectedTrailerId: string;
@@ -588,6 +601,10 @@ function AddTrailerModal({ open, onClose, onSaved }: { open: boolean; onClose: (
   );
 }
 
+// ─── Google Maps library list (must be stable — defined outside component) ────
+
+const MAPS_LIBRARIES: ("places" | "geometry")[] = ["places", "geometry"];
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function NewTrip() {
@@ -601,6 +618,11 @@ export default function NewTrip() {
   const selectedCompanyId = useStore((s) => s.selectedCompanyId);
   const activeTractors = allTractors.filter((t) => t.status === "Active");
   const activeTrailers = allTrailers.filter((t) => t.status === "Active");
+
+  const { isLoaded } = useLoadScript({
+    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? "",
+    libraries: MAPS_LIBRARIES,
+  });
 
   const [formData, setFormData] = useState<FormData>({
     loadProId: generateLoadProId(),
@@ -708,7 +730,7 @@ export default function NewTrip() {
 
         <CardContent className="p-6 sm:p-10 min-h-[420px]">
           {currentStep === 1 && <Step1 formData={formData} update={update} />}
-          {currentStep === 2 && <Step2 formData={formData} update={update} />}
+          {currentStep === 2 && <Step2 formData={formData} update={update} isLoaded={isLoaded} />}
           {currentStep === 3 && (
             <Step3
               formData={formData}
@@ -720,7 +742,7 @@ export default function NewTrip() {
           {currentStep === 4 && <Step4 formData={formData} update={update} />}
           {currentStep === 5 && <Step5 formData={formData} update={update} />}
           {currentStep === 6 && <Step6 />}
-          {currentStep === 7 && <Step7 formData={formData} update={update} />}
+          {currentStep === 7 && <Step7 formData={formData} update={update} isLoaded={isLoaded} />}
           {currentStep === 8 && <Step8 formData={formData} />}
           {currentStep === 9 && <Step9 formData={formData} />}
         </CardContent>
@@ -846,14 +868,21 @@ function Step1({ formData, update }: { formData: FormData; update: (p: Partial<F
 
 // ─── Address Autocomplete + Map Preview ──────────────────────────────────────
 
-function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Start typing address (3+ chars)…" }: {
+function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Start typing address (3+ chars)…", isLoaded = false }: {
   value: string;
   onChange: (v: string) => void;
-  onSuggestionSelect: (a: AddressSuggestion) => void;
+  onSuggestionSelect: (a: AddressValue) => void;
   placeholder?: string;
+  isLoaded?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [placePredictions, setPlacePredictions] = useState<google.maps.places.AutocompletePrediction[]>([]);
+  const [loading, setLoading] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const mapDivRef = useRef<HTMLDivElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+  const useFake = !isLoaded || !apiKey;
 
   useEffect(() => {
     function close(e: MouseEvent) {
@@ -863,48 +892,133 @@ function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Star
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
-  const suggestions = value.length >= 3
+  function fetchPredictions(input: string) {
+    if (useFake || input.length < 3) { setPlacePredictions([]); return; }
+    const svc = new google.maps.places.AutocompleteService();
+    setLoading(true);
+    svc.getPlacePredictions(
+      { input, types: ["address"], componentRestrictions: { country: "us" } },
+      (preds, status) => {
+        setLoading(false);
+        setPlacePredictions(
+          status === google.maps.places.PlacesServiceStatus.OK && preds ? preds.slice(0, 6) : []
+        );
+      }
+    );
+  }
+
+  function handleChange(v: string) {
+    onChange(v);
+    setOpen(v.length >= 3);
+    if (useFake) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => fetchPredictions(v), 400);
+  }
+
+  function handleSelectPrediction(pred: google.maps.places.AutocompletePrediction) {
+    if (!mapDivRef.current) return;
+    const svc = new google.maps.places.PlacesService(mapDivRef.current);
+    svc.getDetails(
+      { placeId: pred.place_id, fields: ["formatted_address", "address_components", "geometry"] },
+      (place, status) => {
+        if (status === google.maps.places.PlacesServiceStatus.OK && place) {
+          const comps = place.address_components ?? [];
+          const get = (t: string) => comps.find((c) => c.types.includes(t))?.long_name ?? "";
+          const getS = (t: string) => comps.find((c) => c.types.includes(t))?.short_name ?? "";
+          const street = `${get("street_number")} ${get("route")}`.trim();
+          const city = get("locality") || get("sublocality") || get("administrative_area_level_2");
+          const state = getS("administrative_area_level_1");
+          const zip = get("postal_code");
+          const lat = place.geometry?.location?.lat();
+          const lng = place.geometry?.location?.lng();
+          const selected: AddressValue = {
+            address: street || place.formatted_address || "",
+            city, state, zip,
+            latitude: lat, longitude: lng,
+            googlePlaceId: pred.place_id,
+          };
+          onSuggestionSelect(selected);
+          onChange(selected.address);
+        }
+      }
+    );
+    setPlacePredictions([]);
+    setOpen(false);
+  }
+
+  const fakeSuggestions = useFake && value.length >= 3
     ? FAKE_ADDRESSES.filter((a) =>
         `${a.address} ${a.city} ${a.state}`.toLowerCase().includes(value.toLowerCase())
       ).slice(0, 6)
     : [];
 
+  const showList = open && (useFake ? fakeSuggestions.length > 0 : placePredictions.length > 0);
+
   return (
     <div ref={ref} className="relative">
-      <Input
-        value={value}
-        onChange={(e) => { onChange(e.target.value); setOpen(e.target.value.length >= 3); }}
-        onFocus={() => { if (value.length >= 3) setOpen(true); }}
-        placeholder={placeholder}
-        className="text-sm"
-      />
-      {open && suggestions.length > 0 && (
+      <div ref={mapDivRef} style={{ display: "none" }} />
+      <div className="relative">
+        <Input
+          value={value}
+          onChange={(e) => handleChange(e.target.value)}
+          onFocus={() => { if (value.length >= 3) setOpen(true); }}
+          placeholder={placeholder}
+          className="text-sm"
+        />
+        {loading && (
+          <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+            <div className="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+        )}
+      </div>
+      {showList && (
         <div className="absolute z-30 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-48 overflow-y-auto">
-          {suggestions.map((a, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => { onSuggestionSelect(a); setOpen(false); }}
-              className="w-full text-left px-3 py-2.5 hover:bg-slate-50 border-b border-slate-50 last:border-0"
-            >
-              <p className="text-sm font-medium text-slate-800">{a.address}</p>
-              <p className="text-xs text-slate-500">{a.city}, {a.state} {a.zip}</p>
-            </button>
-          ))}
+          {useFake
+            ? fakeSuggestions.map((a, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => { onSuggestionSelect(a); onChange(a.address); setOpen(false); }}
+                  className="w-full text-left px-3 py-2.5 hover:bg-slate-50 border-b border-slate-50 last:border-0"
+                >
+                  <p className="text-sm font-medium text-slate-800">{a.address}</p>
+                  <p className="text-xs text-slate-500">{a.city}, {a.state} {a.zip}</p>
+                </button>
+              ))
+            : placePredictions.map((pred) => (
+                <button
+                  key={pred.place_id}
+                  type="button"
+                  onClick={() => handleSelectPrediction(pred)}
+                  className="w-full text-left px-3 py-2.5 hover:bg-slate-50 border-b border-slate-50 last:border-0"
+                >
+                  <p className="text-sm font-medium text-slate-800">{pred.structured_formatting.main_text}</p>
+                  <p className="text-xs text-slate-500">{pred.structured_formatting.secondary_text}</p>
+                </button>
+              ))
+          }
         </div>
       )}
     </div>
   );
 }
 
-function MapPreview({ address, city, state }: { address: string; city: string; state: string }) {
+function MapPreview({ address, city, state, latitude, longitude }: {
+  address: string; city: string; state: string;
+  latitude?: number; longitude?: number;
+}) {
   if (!city || !state) return null;
   return (
     <div className="flex items-center gap-2.5 py-2 px-3 bg-blue-50 border border-blue-100 rounded-lg">
       <MapPin className="w-4 h-4 text-blue-500 shrink-0" />
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold text-blue-800 truncate">{address || city}</p>
         <p className="text-xs text-blue-600">{city}, {state}</p>
+        {latitude != null && longitude != null && (
+          <p className="text-[10px] text-blue-400 mt-0.5 font-mono">
+            {latitude.toFixed(4)}, {longitude.toFixed(4)}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -912,9 +1026,9 @@ function MapPreview({ address, city, state }: { address: string; city: string; s
 
 // ─── Step 2: Pickup & Delivery ────────────────────────────────────────────────
 
-function Step2({ formData, update }: { formData: FormData; update: (p: Partial<FormData>) => void }) {
-  const setPickup = (p: Partial<typeof formData.pickup>) => update({ pickup: { ...formData.pickup, ...p } });
-  const setDelivery = (d: Partial<typeof formData.delivery>) => update({ delivery: { ...formData.delivery, ...d } });
+function Step2({ formData, update, isLoaded }: { formData: FormData; update: (p: Partial<FormData>) => void; isLoaded: boolean }) {
+  const setPickup = (p: Partial<AddressValue>) => update({ pickup: { ...formData.pickup, ...p } });
+  const setDelivery = (d: Partial<AddressValue>) => update({ delivery: { ...formData.delivery, ...d } });
 
   function addStop() {
     const s: Stop = { id: `stop-${Date.now()}`, stopType: "Delivery Stop", address: "", city: "", state: "", zip: "", notes: "" };
@@ -945,7 +1059,8 @@ function Step2({ formData, update }: { formData: FormData; update: (p: Partial<F
             <AddressField
               value={formData.pickup.address}
               onChange={(v) => setPickup({ address: v })}
-              onSuggestionSelect={(a) => update({ pickup: { address: a.address, city: a.city, state: a.state, zip: a.zip } })}
+              onSuggestionSelect={(a) => update({ pickup: { address: a.address, city: a.city, state: a.state, zip: a.zip, latitude: a.latitude, longitude: a.longitude, googlePlaceId: a.googlePlaceId } })}
+              isLoaded={isLoaded}
             />
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -962,7 +1077,7 @@ function Step2({ formData, update }: { formData: FormData; update: (p: Partial<F
               <Input value={formData.pickup.zip} onChange={(e) => setPickup({ zip: e.target.value })} placeholder="43035" className="h-8 text-sm" />
             </div>
           </div>
-          <MapPreview address={formData.pickup.address} city={formData.pickup.city} state={formData.pickup.state} />
+          <MapPreview address={formData.pickup.address} city={formData.pickup.city} state={formData.pickup.state} latitude={formData.pickup.latitude} longitude={formData.pickup.longitude} />
         </div>
 
         {/* ── Intermediate Stops ── */}
@@ -998,7 +1113,8 @@ function Step2({ formData, update }: { formData: FormData; update: (p: Partial<F
               <AddressField
                 value={stop.address}
                 onChange={(v) => updateStop(stop.id, { address: v })}
-                onSuggestionSelect={(a) => updateStop(stop.id, { address: a.address, city: a.city, state: a.state, zip: a.zip })}
+                onSuggestionSelect={(a) => updateStop(stop.id, { address: a.address, city: a.city, state: a.state, zip: a.zip, latitude: a.latitude, longitude: a.longitude, googlePlaceId: a.googlePlaceId })}
+                isLoaded={isLoaded}
               />
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -1015,7 +1131,7 @@ function Step2({ formData, update }: { formData: FormData; update: (p: Partial<F
                 <Input value={stop.zip} onChange={(e) => updateStop(stop.id, { zip: e.target.value })} placeholder="00000" className="h-8 text-sm" />
               </div>
             </div>
-            <MapPreview address={stop.address} city={stop.city} state={stop.state} />
+            <MapPreview address={stop.address} city={stop.city} state={stop.state} latitude={stop.latitude} longitude={stop.longitude} />
           </div>
         ))}
 
@@ -1041,7 +1157,8 @@ function Step2({ formData, update }: { formData: FormData; update: (p: Partial<F
             <AddressField
               value={formData.delivery.address}
               onChange={(v) => setDelivery({ address: v })}
-              onSuggestionSelect={(a) => update({ delivery: { address: a.address, city: a.city, state: a.state, zip: a.zip } })}
+              onSuggestionSelect={(a) => update({ delivery: { address: a.address, city: a.city, state: a.state, zip: a.zip, latitude: a.latitude, longitude: a.longitude, googlePlaceId: a.googlePlaceId } })}
+              isLoaded={isLoaded}
             />
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -1058,7 +1175,7 @@ function Step2({ formData, update }: { formData: FormData; update: (p: Partial<F
               <Input value={formData.delivery.zip} onChange={(e) => setDelivery({ zip: e.target.value })} placeholder="93722" className="h-8 text-sm" />
             </div>
           </div>
-          <MapPreview address={formData.delivery.address} city={formData.delivery.city} state={formData.delivery.state} />
+          <MapPreview address={formData.delivery.address} city={formData.delivery.city} state={formData.delivery.state} latitude={formData.delivery.latitude} longitude={formData.delivery.longitude} />
         </div>
       </div>
     </div>
@@ -1436,17 +1553,12 @@ function Step6() {
 
 // ─── Google Maps Route Component ─────────────────────────────────────────────
 
-const MAPS_LIBRARIES: ("places" | "geometry")[] = [];
-
-function RouteMap({ pickup, delivery, onStatesDetected }: {
+function RouteMap({ pickup, delivery, onStatesDetected, isLoaded }: {
   pickup: { city: string; state: string };
   delivery: { city: string; state: string };
   onStatesDetected: (states: string[], summary: string) => void;
+  isLoaded: boolean;
 }) {
-  const { isLoaded } = useLoadScript({
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? "",
-    libraries: MAPS_LIBRARIES,
-  });
   const [result, setResult] = useState<google.maps.DirectionsResult | null>(null);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [detecting, setDetecting] = useState(false);
@@ -1608,7 +1720,7 @@ function RouteMap({ pickup, delivery, onStatesDetected }: {
 
 // ─── Step 7: State Information ────────────────────────────────────────────────
 
-function Step7({ formData, update }: { formData: FormData; update: (p: Partial<FormData>) => void }) {
+function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p: Partial<FormData>) => void; isLoaded: boolean }) {
   const [addOpen, setAddOpen] = useState(false);
   const [addQuery, setAddQuery] = useState("");
   const addRef = useRef<HTMLDivElement>(null);
@@ -1725,6 +1837,7 @@ function Step7({ formData, update }: { formData: FormData; update: (p: Partial<F
             pickup={formData.pickup}
             delivery={formData.delivery}
             onStatesDetected={handleStatesDetected}
+            isLoaded={isLoaded}
           />
         </div>
         <p className="text-xs text-slate-400">Click a route badge or a line on the map to switch routes. States update automatically in travel order.</p>
@@ -2064,14 +2177,25 @@ function Step9({ formData }: { formData: FormData }) {
             <div className="flex justify-between"><span className="text-slate-500">Contact:</span><span className="font-medium text-right">{formData.contactName}</span></div>
             {formData.contactEmail && <div className="flex justify-between"><span className="text-slate-500">Email:</span><span className="font-medium text-right text-xs">{formData.contactEmail}</span></div>}
             {formData.contactPhone && <div className="flex justify-between"><span className="text-slate-500">Phone:</span><span className="font-medium text-right">{formData.contactPhone}</span></div>}
-            <div className="flex justify-between"><span className="text-slate-500">Pickup:</span><span className="font-medium text-right">{formData.pickup.city}, {formData.pickup.state}</span></div>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-slate-500">Pickup:</span>
+              <span className="font-medium text-right text-xs">{formData.pickup.address || formData.pickup.city}{formData.pickup.state ? `, ${formData.pickup.state}` : ""} {formData.pickup.zip}</span>
+              {formData.pickup.latitude != null && <span className="text-[10px] text-slate-400 font-mono text-right">Lat {formData.pickup.latitude.toFixed(4)}, Lng {formData.pickup.longitude?.toFixed(4)}</span>}
+              {formData.pickup.googlePlaceId && <span className="text-[9px] text-slate-300 font-mono text-right truncate">ID: {formData.pickup.googlePlaceId}</span>}
+            </div>
             {formData.stops.map((stop, i) => (
-              <div key={stop.id} className="flex justify-between">
-                <span className="text-slate-500">Stop {i + 1}:</span>
-                <span className="font-medium text-right">{stop.city || stop.address || "—"}{stop.state ? `, ${stop.state}` : ""}</span>
+              <div key={stop.id} className="flex flex-col gap-0.5">
+                <span className="text-slate-500">Stop {i + 1} ({stop.stopType}):</span>
+                <span className="font-medium text-right text-xs">{stop.address || stop.city || "—"}{stop.state ? `, ${stop.state}` : ""} {stop.zip}</span>
+                {stop.latitude != null && <span className="text-[10px] text-slate-400 font-mono text-right">Lat {stop.latitude.toFixed(4)}, Lng {stop.longitude?.toFixed(4)}</span>}
               </div>
             ))}
-            <div className="flex justify-between"><span className="text-slate-500">Delivery:</span><span className="font-medium text-right">{formData.delivery.city}, {formData.delivery.state}</span></div>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-slate-500">Delivery:</span>
+              <span className="font-medium text-right text-xs">{formData.delivery.address || formData.delivery.city}{formData.delivery.state ? `, ${formData.delivery.state}` : ""} {formData.delivery.zip}</span>
+              {formData.delivery.latitude != null && <span className="text-[10px] text-slate-400 font-mono text-right">Lat {formData.delivery.latitude.toFixed(4)}, Lng {formData.delivery.longitude?.toFixed(4)}</span>}
+              {formData.delivery.googlePlaceId && <span className="text-[9px] text-slate-300 font-mono text-right truncate">ID: {formData.delivery.googlePlaceId}</span>}
+            </div>
             <div className="flex justify-between"><span className="text-slate-500">Start Date:</span><span className="font-medium text-right">{formData.permitStartDate}</span></div>
           </div>
         </div>
