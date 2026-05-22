@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
-import { useLoadScript, GoogleMap, Polyline } from "@react-google-maps/api";
+import { useLoadScript, GoogleMap, Polyline, Marker } from "@react-google-maps/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -983,11 +983,9 @@ function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Star
         address: result.address || mainText,
       };
       onSuggestionSelect(final);
-      onChange(final.address);
     } else {
       const parsed = parseSecondaryText(secondaryText);
       onSuggestionSelect({ address: mainText, city: parsed.city, state: parsed.state, zip: parsed.zip });
-      onChange(mainText);
     }
   }
 
@@ -1022,7 +1020,7 @@ function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Star
                 <button
                   key={i}
                   type="button"
-                  onClick={() => { onSuggestionSelect(a); onChange(a.address); setOpen(false); }}
+                  onClick={() => { onSuggestionSelect(a); setOpen(false); }}
                   className="w-full text-left px-3 py-2.5 hover:bg-slate-50 border-b border-slate-50 last:border-0"
                 >
                   <p className="text-sm font-medium text-slate-800">{a.address}</p>
@@ -1047,24 +1045,34 @@ function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Star
   );
 }
 
-function MapPreview({ address, city, state, latitude, longitude }: {
-  address: string; city: string; state: string;
+function MiniMap({ latitude, longitude, city, state, isLoaded }: {
   latitude?: number; longitude?: number;
+  city: string; state: string; isLoaded: boolean;
 }) {
-  if (!city || !state) return null;
-  return (
-    <div className="flex items-center gap-2.5 py-2 px-3 bg-blue-50 border border-blue-100 rounded-lg">
-      <MapPin className="w-4 h-4 text-blue-500 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold text-blue-800 truncate">{address || city}</p>
-        <p className="text-xs text-blue-600">{city}, {state}</p>
-        {latitude != null && longitude != null && (
-          <p className="text-[10px] text-blue-400 mt-0.5 font-mono">
-            {latitude.toFixed(4)}, {longitude.toFixed(4)}
-          </p>
-        )}
-      </div>
+  const hasCoords = latitude != null && longitude != null;
+  const hasLocation = !!(city || state);
+  if (!hasLocation) return (
+    <div className="w-full h-full rounded-lg border border-slate-200 bg-slate-100 flex flex-col items-center justify-center gap-1.5">
+      <MapPin className="w-6 h-6 text-slate-300" />
+      <span className="text-[11px] text-slate-400">Map preview</span>
     </div>
+  );
+  if (!isLoaded || !hasCoords) return (
+    <div className="w-full h-full rounded-lg border border-slate-200 bg-slate-100 flex flex-col items-center justify-center gap-1.5 px-2">
+      <MapPin className="w-5 h-5 text-blue-400" />
+      <span className="text-[11px] text-slate-600 font-medium text-center">{city}{state ? `, ${state}` : ""}</span>
+    </div>
+  );
+  const center = { lat: latitude!, lng: longitude! };
+  return (
+    <GoogleMap
+      mapContainerClassName="w-full h-full rounded-lg"
+      center={center}
+      zoom={14}
+      options={{ disableDefaultUI: true, zoomControl: false, scrollwheel: false, draggable: false, clickableIcons: false, gestureHandling: "none" }}
+    >
+      <Marker position={center} />
+    </GoogleMap>
   );
 }
 
@@ -1098,30 +1106,36 @@ function Step2({ formData, update, isLoaded }: { formData: FormData; update: (p:
             <div className="w-7 h-7 rounded-full bg-emerald-500 flex items-center justify-center text-xs font-bold text-white shrink-0">A</div>
             <h3 className="font-semibold text-slate-800">Pickup Location</h3>
           </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-700">Address</label>
-            <AddressField
-              value={formData.pickup.address}
-              onChange={(v) => setPickup({ address: v })}
-              onSuggestionSelect={(a) => update({ pickup: { address: a.address, city: a.city, state: a.state, zip: a.zip, latitude: a.latitude, longitude: a.longitude, googlePlaceId: a.googlePlaceId } })}
-              isLoaded={isLoaded}
-            />
+          <div className="flex gap-3">
+            <div className="flex-1 space-y-2 min-w-0">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-700">Address</label>
+                <AddressField
+                  value={formData.pickup.address}
+                  onChange={(v) => setPickup({ address: v })}
+                  onSuggestionSelect={(a) => update({ pickup: { address: a.address, city: a.city, state: a.state, zip: a.zip, latitude: a.latitude, longitude: a.longitude, googlePlaceId: a.googlePlaceId } })}
+                  isLoaded={isLoaded}
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-600">City</label>
+                  <Input value={formData.pickup.city} onChange={(e) => setPickup({ city: e.target.value })} placeholder="Lewis Center" className="h-8 text-sm" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-600">State</label>
+                  <Input value={formData.pickup.state} onChange={(e) => setPickup({ state: e.target.value })} placeholder="OH" maxLength={2} className="h-8 text-sm uppercase" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-600">ZIP</label>
+                  <Input value={formData.pickup.zip} onChange={(e) => setPickup({ zip: e.target.value })} placeholder="43035" className="h-8 text-sm" />
+                </div>
+              </div>
+            </div>
+            <div className="w-44 h-[116px] shrink-0">
+              <MiniMap latitude={formData.pickup.latitude} longitude={formData.pickup.longitude} city={formData.pickup.city} state={formData.pickup.state} isLoaded={isLoaded} />
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="space-y-1 col-span-1">
-              <label className="text-xs font-medium text-slate-600">City</label>
-              <Input value={formData.pickup.city} onChange={(e) => setPickup({ city: e.target.value })} placeholder="Lewis Center" className="h-8 text-sm" />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-slate-600">State</label>
-              <Input value={formData.pickup.state} onChange={(e) => setPickup({ state: e.target.value })} placeholder="OH" maxLength={2} className="h-8 text-sm uppercase" />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-slate-600">ZIP</label>
-              <Input value={formData.pickup.zip} onChange={(e) => setPickup({ zip: e.target.value })} placeholder="43035" className="h-8 text-sm" />
-            </div>
-          </div>
-          <MapPreview address={formData.pickup.address} city={formData.pickup.city} state={formData.pickup.state} latitude={formData.pickup.latitude} longitude={formData.pickup.longitude} />
         </div>
 
         {/* ── Intermediate Stops ── */}
@@ -1152,30 +1166,36 @@ function Step2({ formData, update, isLoaded }: { formData: FormData; update: (p:
                 <option>Fuel Stop</option>
               </select>
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-700">Address</label>
-              <AddressField
-                value={stop.address}
-                onChange={(v) => updateStop(stop.id, { address: v })}
-                onSuggestionSelect={(a) => updateStop(stop.id, { address: a.address, city: a.city, state: a.state, zip: a.zip, latitude: a.latitude, longitude: a.longitude, googlePlaceId: a.googlePlaceId })}
-                isLoaded={isLoaded}
-              />
+            <div className="flex gap-3">
+              <div className="flex-1 space-y-2 min-w-0">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-slate-700">Address</label>
+                  <AddressField
+                    value={stop.address}
+                    onChange={(v) => updateStop(stop.id, { address: v })}
+                    onSuggestionSelect={(a) => updateStop(stop.id, { address: a.address, city: a.city, state: a.state, zip: a.zip, latitude: a.latitude, longitude: a.longitude, googlePlaceId: a.googlePlaceId })}
+                    isLoaded={isLoaded}
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-slate-600">City</label>
+                    <Input value={stop.city} onChange={(e) => updateStop(stop.id, { city: e.target.value })} placeholder="City" className="h-8 text-sm" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-slate-600">State</label>
+                    <Input value={stop.state} onChange={(e) => updateStop(stop.id, { state: e.target.value })} maxLength={2} className="h-8 text-sm uppercase" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-slate-600">ZIP</label>
+                    <Input value={stop.zip} onChange={(e) => updateStop(stop.id, { zip: e.target.value })} placeholder="00000" className="h-8 text-sm" />
+                  </div>
+                </div>
+              </div>
+              <div className="w-44 h-[116px] shrink-0">
+                <MiniMap latitude={stop.latitude} longitude={stop.longitude} city={stop.city} state={stop.state} isLoaded={isLoaded} />
+              </div>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-1 col-span-1">
-                <label className="text-xs font-medium text-slate-600">City</label>
-                <Input value={stop.city} onChange={(e) => updateStop(stop.id, { city: e.target.value })} placeholder="City" className="h-8 text-sm" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-600">State</label>
-                <Input value={stop.state} onChange={(e) => updateStop(stop.id, { state: e.target.value })} maxLength={2} className="h-8 text-sm uppercase" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-600">ZIP</label>
-                <Input value={stop.zip} onChange={(e) => updateStop(stop.id, { zip: e.target.value })} placeholder="00000" className="h-8 text-sm" />
-              </div>
-            </div>
-            <MapPreview address={stop.address} city={stop.city} state={stop.state} latitude={stop.latitude} longitude={stop.longitude} />
           </div>
         ))}
 
@@ -1196,30 +1216,36 @@ function Step2({ formData, update, isLoaded }: { formData: FormData; update: (p:
             </div>
             <h3 className="font-semibold text-slate-800">Delivery Location</h3>
           </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-700">Address</label>
-            <AddressField
-              value={formData.delivery.address}
-              onChange={(v) => setDelivery({ address: v })}
-              onSuggestionSelect={(a) => update({ delivery: { address: a.address, city: a.city, state: a.state, zip: a.zip, latitude: a.latitude, longitude: a.longitude, googlePlaceId: a.googlePlaceId } })}
-              isLoaded={isLoaded}
-            />
+          <div className="flex gap-3">
+            <div className="flex-1 space-y-2 min-w-0">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-700">Address</label>
+                <AddressField
+                  value={formData.delivery.address}
+                  onChange={(v) => setDelivery({ address: v })}
+                  onSuggestionSelect={(a) => update({ delivery: { address: a.address, city: a.city, state: a.state, zip: a.zip, latitude: a.latitude, longitude: a.longitude, googlePlaceId: a.googlePlaceId } })}
+                  isLoaded={isLoaded}
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-600">City</label>
+                  <Input value={formData.delivery.city} onChange={(e) => setDelivery({ city: e.target.value })} placeholder="Fresno" className="h-8 text-sm" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-600">State</label>
+                  <Input value={formData.delivery.state} onChange={(e) => setDelivery({ state: e.target.value })} placeholder="CA" maxLength={2} className="h-8 text-sm uppercase" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-600">ZIP</label>
+                  <Input value={formData.delivery.zip} onChange={(e) => setDelivery({ zip: e.target.value })} placeholder="93722" className="h-8 text-sm" />
+                </div>
+              </div>
+            </div>
+            <div className="w-44 h-[116px] shrink-0">
+              <MiniMap latitude={formData.delivery.latitude} longitude={formData.delivery.longitude} city={formData.delivery.city} state={formData.delivery.state} isLoaded={isLoaded} />
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="space-y-1 col-span-1">
-              <label className="text-xs font-medium text-slate-600">City</label>
-              <Input value={formData.delivery.city} onChange={(e) => setDelivery({ city: e.target.value })} placeholder="Fresno" className="h-8 text-sm" />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-slate-600">State</label>
-              <Input value={formData.delivery.state} onChange={(e) => setDelivery({ state: e.target.value })} placeholder="CA" maxLength={2} className="h-8 text-sm uppercase" />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-slate-600">ZIP</label>
-              <Input value={formData.delivery.zip} onChange={(e) => setDelivery({ zip: e.target.value })} placeholder="93722" className="h-8 text-sm" />
-            </div>
-          </div>
-          <MapPreview address={formData.delivery.address} city={formData.delivery.city} state={formData.delivery.state} latitude={formData.delivery.latitude} longitude={formData.delivery.longitude} />
         </div>
       </div>
     </div>
