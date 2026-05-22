@@ -1609,9 +1609,10 @@ function Step6() {
 
 // ─── Google Maps Route Component ─────────────────────────────────────────────
 
-function RouteMap({ pickup, delivery, onStatesDetected, isLoaded }: {
-  pickup: { city: string; state: string };
-  delivery: { city: string; state: string };
+function RouteMap({ pickup, delivery, stops = [], onStatesDetected, isLoaded }: {
+  pickup: { address: string; city: string; state: string; latitude?: number; longitude?: number };
+  delivery: { address: string; city: string; state: string; latitude?: number; longitude?: number };
+  stops: Array<{ id: string; address: string; city: string; state: string; latitude?: number; longitude?: number }>;
   onStatesDetected: (states: string[], summary: string) => void;
   isLoaded: boolean;
 }) {
@@ -1621,16 +1622,34 @@ function RouteMap({ pickup, delivery, onStatesDetected, isLoaded }: {
   const [routeError, setRouteError] = useState(false);
   const extractionVersion = useRef(0);
 
+  const stopsKey = stops.map((s) => `${s.latitude ?? s.city}|${s.longitude ?? s.state}`).join(",");
+
   useEffect(() => {
     if (!isLoaded || !pickup.city || !delivery.city) return;
     setRouteError(false);
     setResult(null);
+    const origin = pickup.latitude && pickup.longitude
+      ? new google.maps.LatLng(pickup.latitude, pickup.longitude)
+      : `${pickup.city}, ${pickup.state}`;
+    const destination = delivery.latitude && delivery.longitude
+      ? new google.maps.LatLng(delivery.latitude, delivery.longitude)
+      : `${delivery.city}, ${delivery.state}`;
+    const waypoints = stops
+      .filter((s) => s.city || s.address)
+      .map((s) => ({
+        location: s.latitude && s.longitude
+          ? new google.maps.LatLng(s.latitude, s.longitude)
+          : `${s.address ? s.address + ", " : ""}${s.city}, ${s.state}`,
+        stopover: true,
+      }));
     const svc = new google.maps.DirectionsService();
     svc.route({
-      origin: `${pickup.city}, ${pickup.state}`,
-      destination: `${delivery.city}, ${delivery.state}`,
+      origin,
+      destination,
+      waypoints,
+      optimizeWaypoints: false,
       travelMode: google.maps.TravelMode.DRIVING,
-      provideRouteAlternatives: true,
+      provideRouteAlternatives: waypoints.length === 0,
     }, (res, status) => {
       if (status === "OK" && res) {
         setResult(res);
@@ -1640,7 +1659,8 @@ function RouteMap({ pickup, delivery, onStatesDetected, isLoaded }: {
         setRouteError(true);
       }
     });
-  }, [isLoaded, pickup.city, pickup.state, delivery.city, delivery.state]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoaded, pickup.city, pickup.state, pickup.latitude, pickup.longitude, delivery.city, delivery.state, delivery.latitude, delivery.longitude, stopsKey]);
 
   async function extractStates(res: google.maps.DirectionsResult, idx: number) {
     const route = res.routes[idx];
@@ -1711,6 +1731,20 @@ function RouteMap({ pickup, delivery, onStatesDetected, isLoaded }: {
     );
   }
 
+  const activeRoute = result?.routes[selectedIdx];
+  const pinPositions: google.maps.LatLng[] = activeRoute
+    ? [activeRoute.legs[0].start_location, ...activeRoute.legs.map((l) => l.end_location)]
+    : [];
+  function pinColor(i: number, total: number) {
+    if (i === 0) return "#10b981";
+    if (i === total - 1) return "#1e293b";
+    return "#f59e0b";
+  }
+  function makePinUrl(label: string, fill: string) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="38" viewBox="0 0 30 38"><path d="M15 0C6.716 0 0 6.716 0 15c0 9.389 15 23 15 23S30 24.389 30 15C30 6.716 23.284 0 15 0z" fill="${fill}"/><circle cx="15" cy="15" r="8" fill="rgba(255,255,255,0.2)"/><text x="15" y="19.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="white">${label}</text></svg>`;
+    return `data:image/svg+xml;base64,${btoa(svg)}`;
+  }
+
   return (
     <div className="relative h-full">
       <GoogleMap
@@ -1733,25 +1767,43 @@ function RouteMap({ pickup, delivery, onStatesDetected, isLoaded }: {
             onClick={() => selectRoute(i)}
           />
         ))}
+        {pinPositions.map((pos, i) => (
+          <Marker
+            key={`pin-${i}`}
+            position={pos}
+            zIndex={20}
+            icon={{
+              url: makePinUrl(String.fromCharCode(65 + i), pinColor(i, pinPositions.length)),
+              scaledSize: new google.maps.Size(30, 38),
+              anchor: new google.maps.Point(15, 38),
+            }}
+          />
+        ))}
       </GoogleMap>
 
       {/* Route selector badges */}
       {result && result.routes.length > 1 && (
         <div className="absolute top-2 left-2 flex flex-col gap-1.5 z-10">
-          {result.routes.map((route, i) => (
-            <button
-              key={i}
-              onClick={() => selectRoute(i)}
-              className={`text-xs px-3 py-1.5 rounded-lg shadow-md font-medium border transition-all text-left ${
-                i === selectedIdx
-                  ? "text-white border-transparent"
-                  : "bg-white text-slate-600 border-slate-200 hover:border-blue-400"
-              }`}
-              style={i === selectedIdx ? { backgroundColor: ROUTE_PALETTE[i] ?? "#2563eb" } : {}}
-            >
-              Route {i + 1} · via {route.summary} · {route.legs[0]?.duration?.text}
-            </button>
-          ))}
+          {result.routes.map((route, i) => {
+            const totalSecs = route.legs.reduce((s, l) => s + (l.duration?.value ?? 0), 0);
+            const durText = totalSecs > 3600
+              ? `${Math.floor(totalSecs / 3600)}h ${Math.round((totalSecs % 3600) / 60)}m`
+              : `${Math.round(totalSecs / 60)} mins`;
+            return (
+              <button
+                key={i}
+                onClick={() => selectRoute(i)}
+                className={`text-xs px-3 py-1.5 rounded-lg shadow-md font-medium border transition-all text-left ${
+                  i === selectedIdx
+                    ? "text-white border-transparent"
+                    : "bg-white text-slate-600 border-slate-200 hover:border-blue-400"
+                }`}
+                style={i === selectedIdx ? { backgroundColor: ROUTE_PALETTE[i] ?? "#2563eb" } : {}}
+              >
+                Route {i + 1} · via {route.summary} · {durText}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -1892,6 +1944,7 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
           <RouteMap
             pickup={formData.pickup}
             delivery={formData.delivery}
+            stops={formData.stops}
             onStatesDetected={handleStatesDetected}
             isLoaded={isLoaded}
           />
