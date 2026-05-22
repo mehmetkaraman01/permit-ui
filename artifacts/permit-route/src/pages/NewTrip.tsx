@@ -868,6 +868,50 @@ function Step1({ formData, update }: { formData: FormData; update: (p: Partial<F
 
 // ─── Address Autocomplete + Map Preview ──────────────────────────────────────
 
+// ─── New Places API shim types (AutocompleteSuggestion, March 2025+) ──────────
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type GPlaceSuggestion = any;
+
+function hasNewPlacesApi(): boolean {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return typeof (window as any).google?.maps?.places?.AutocompleteSuggestion?.fetchAutocompleteSuggestions === "function";
+}
+
+async function fetchNewPlacePredictions(input: string): Promise<GPlaceSuggestion[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const api = (window as any).google.maps.places.AutocompleteSuggestion;
+  const { suggestions } = await api.fetchAutocompleteSuggestions({
+    input,
+    includedRegionCodes: ["us"],
+  });
+  return (suggestions ?? []).slice(0, 6) as GPlaceSuggestion[];
+}
+
+async function fetchNewPlaceDetails(suggestion: GPlaceSuggestion): Promise<AddressValue | null> {
+  try {
+    const place = suggestion.placePrediction.toPlace();
+    await place.fetchFields({ fields: ["formattedAddress", "addressComponents", "location"] });
+    const comps: { types: string[]; longText: string; shortText: string }[] = place.addressComponents ?? [];
+    const get = (t: string) => comps.find((c) => c.types.includes(t))?.longText ?? "";
+    const getS = (t: string) => comps.find((c) => c.types.includes(t))?.shortText ?? "";
+    const street = `${get("street_number")} ${get("route")}`.trim();
+    const city = get("locality") || get("sublocality") || get("administrative_area_level_2");
+    const state = getS("administrative_area_level_1");
+    const zip = get("postal_code");
+    const lat: number | undefined = place.location?.lat?.();
+    const lng: number | undefined = place.location?.lng?.();
+    return {
+      address: street || place.formattedAddress || "",
+      city, state, zip,
+      latitude: lat, longitude: lng,
+      googlePlaceId: suggestion.placePrediction.placeId,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Start typing address (3+ chars)…", isLoaded = false }: {
   value: string;
   onChange: (v: string) => void;
@@ -876,13 +920,13 @@ function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Star
   isLoaded?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [placePredictions, setPlacePredictions] = useState<google.maps.places.AutocompletePrediction[]>([]);
+  const [newSuggestions, setNewSuggestions] = useState<GPlaceSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
+  const [placesBlocked, setPlacesBlocked] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const mapDivRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
-  const useFake = !isLoaded || !apiKey;
+  const useFake = !isLoaded || !apiKey || placesBlocked;
 
   useEffect(() => {
     function close(e: MouseEvent) {
@@ -892,19 +936,20 @@ function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Star
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
-  function fetchPredictions(input: string) {
-    if (useFake || input.length < 3) { setPlacePredictions([]); return; }
-    const svc = new google.maps.places.AutocompleteService();
+  async function fetchPredictions(input: string) {
+    if (!isLoaded || !apiKey || placesBlocked || input.length < 3) return;
+    if (!hasNewPlacesApi()) { setPlacesBlocked(true); return; }
     setLoading(true);
-    svc.getPlacePredictions(
-      { input, types: ["address"], componentRestrictions: { country: "us" } },
-      (preds, status) => {
-        setLoading(false);
-        setPlacePredictions(
-          status === google.maps.places.PlacesServiceStatus.OK && preds ? preds.slice(0, 6) : []
-        );
-      }
-    );
+    try {
+      const results = await fetchNewPlacePredictions(input);
+      setNewSuggestions(results);
+      setOpen(true);
+    } catch {
+      setPlacesBlocked(true);
+      setNewSuggestions([]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   function handleChange(v: string) {
@@ -915,35 +960,14 @@ function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Star
     debounceRef.current = setTimeout(() => fetchPredictions(v), 400);
   }
 
-  function handleSelectPrediction(pred: google.maps.places.AutocompletePrediction) {
-    if (!mapDivRef.current) return;
-    const svc = new google.maps.places.PlacesService(mapDivRef.current);
-    svc.getDetails(
-      { placeId: pred.place_id, fields: ["formatted_address", "address_components", "geometry"] },
-      (place, status) => {
-        if (status === google.maps.places.PlacesServiceStatus.OK && place) {
-          const comps = place.address_components ?? [];
-          const get = (t: string) => comps.find((c) => c.types.includes(t))?.long_name ?? "";
-          const getS = (t: string) => comps.find((c) => c.types.includes(t))?.short_name ?? "";
-          const street = `${get("street_number")} ${get("route")}`.trim();
-          const city = get("locality") || get("sublocality") || get("administrative_area_level_2");
-          const state = getS("administrative_area_level_1");
-          const zip = get("postal_code");
-          const lat = place.geometry?.location?.lat();
-          const lng = place.geometry?.location?.lng();
-          const selected: AddressValue = {
-            address: street || place.formatted_address || "",
-            city, state, zip,
-            latitude: lat, longitude: lng,
-            googlePlaceId: pred.place_id,
-          };
-          onSuggestionSelect(selected);
-          onChange(selected.address);
-        }
-      }
-    );
-    setPlacePredictions([]);
+  async function handleSelectNewSuggestion(suggestion: GPlaceSuggestion) {
+    setNewSuggestions([]);
     setOpen(false);
+    const result = await fetchNewPlaceDetails(suggestion);
+    if (result) {
+      onSuggestionSelect(result);
+      onChange(result.address);
+    }
   }
 
   const fakeSuggestions = useFake && value.length >= 3
@@ -952,11 +976,10 @@ function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Star
       ).slice(0, 6)
     : [];
 
-  const showList = open && (useFake ? fakeSuggestions.length > 0 : placePredictions.length > 0);
+  const showList = open && (useFake ? fakeSuggestions.length > 0 : newSuggestions.length > 0);
 
   return (
     <div ref={ref} className="relative">
-      <div ref={mapDivRef} style={{ display: "none" }} />
       <div className="relative">
         <Input
           value={value}
@@ -985,15 +1008,15 @@ function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Star
                   <p className="text-xs text-slate-500">{a.city}, {a.state} {a.zip}</p>
                 </button>
               ))
-            : placePredictions.map((pred) => (
+            : newSuggestions.map((s, i) => (
                 <button
-                  key={pred.place_id}
+                  key={i}
                   type="button"
-                  onClick={() => handleSelectPrediction(pred)}
+                  onClick={() => handleSelectNewSuggestion(s)}
                   className="w-full text-left px-3 py-2.5 hover:bg-slate-50 border-b border-slate-50 last:border-0"
                 >
-                  <p className="text-sm font-medium text-slate-800">{pred.structured_formatting.main_text}</p>
-                  <p className="text-xs text-slate-500">{pred.structured_formatting.secondary_text}</p>
+                  <p className="text-sm font-medium text-slate-800">{s.placePrediction?.mainText?.text ?? s.placePrediction?.text?.text ?? ""}</p>
+                  <p className="text-xs text-slate-500">{s.placePrediction?.secondaryText?.text ?? ""}</p>
                 </button>
               ))
           }

@@ -1,0 +1,63 @@
+ attribute will take precedence over 'allowpaymentrequest'.Understand this warning
+3injected.js:37 Warning: Missing `Description` or `aria-describedby={undefined}` for {DialogContent}.
+(anonymous) @ injected.js:37Understand this warning
+40vkl1lus51yc-.js:21 Haven't heard from the server in a while, resetting connection...
+(anonymous) @ 0vkl1lus51yc-.js:21Understand this warning
+477bb653-c52e-4542-8e05-ca6655437f89-00-3vmjx35mp56qu.kirk.replit.dev/src/pages/NewTrip.tsx?t=1779463720547:1  Failed to load resource: the server responded with a status of 500 (Internal Server Error)Understand this error
+injected.js:37 [vite] Failed to reload /src/pages/NewTrip.tsx. This could be due to syntax errors or importing non-existent modules. (see errors above)
+(anonymous) @ injected.js:37Understand this error
+11injected.js:37 Performance warning! LoadScript has been reloaded unintentionally! You should not pass `libraries` prop as new array. Please keep an array of libraries as static class property for Components and PureComponents, or just a const variable outside of component, or somewhere in config files or ENV variables
+(anonymous) @ injected.js:37Understand this warning
+injected.js:37 As of March 1st, 2025, google.maps.places.AutocompleteService is not available to new customers. Please use google.maps.places.AutocompleteSuggestion instead. At this time, google.maps.places.AutocompleteService is not scheduled to be discontinued, but google.maps.places.AutocompleteSuggestion is recommended over google.maps.places.AutocompleteService. While google.maps.places.AutocompleteService will continue to receive bug fixes for any major regressions, existing bugs in google.maps.places.AutocompleteService will not be addressed. At least 12 months notice will be given before support is discontinued. Please see https://developers.google.com/maps/legacy for additional details and https://developers.google.com/maps/documentation/javascript/places-migration-overview for the migration guide.
+(anonymous) @ injected.js:37Understand this warning
+0s89n4x~a1gkv.js:2 WebSocket is already in CLOSING or CLOSED state.
+send @ 0s89n4x~a1gkv.js:2Understand this error
+0s89n4x~a1gkv.js:2 WebSocket is already in CLOSING or CLOSED state.
+send @ 0s89n4x~a1gkv.js:2Understand this error
+injected.js:37 This API key is not authorized to use this service or API. Please check the API restrictions settings of your API key in the Google Cloud Console to ensure that all of the APIs and services you need to use are correctly specified in the list of enabled APIs. For more information, see https://developers.google.com/maps/api-key-best-practices. Places API error: ApiTargetBlockedMapError
+https://developers.google.com/maps/documentation/javascript/error-messages#api-target-blocked-map-error
+(anonymous) @ injected.js:37Understand this error
+0s89n4x~a1gkv.js:2 WebSocket is already in CLOSING or CLOSED state.
+send @ 0s89n4x~a1gkv.js:2Understand this error
+injected.js:37 As of March 1st, 2025, google.maps.places.AutocompleteService is not available to new customers. Please use google.maps.places.AutocompleteSuggestion instead. At this time, google.maps.places.AutocompleteService is not scheduled to be discontinued, but google.maps.places.AutocompleteSuggestion is recommended over google.maps.places.AutocompleteService. While google.maps.places.AutocompleteService will continue to receive bug fixes for any major regressions, existing bugs in google.maps.places.AutocompleteService will not be addressed. At least 12 months notice will be given before support is discontinued. Please see https://developers.google.com/maps/legacy for additional details and https://developers.google.com/maps/documentation/javascript/places-migration-overview for the migration guide.
+(anonymous) @ injected.js:37Understand this warning
+0s89n4x~a1gkv.js:2 WebSocket is already in CLOSING or CLOSED state.
+send @ 0s89n4x~a1gkv.js:2Understand this error
+injected.js:37 This API key is not authorized to use this service or API. Please check the API restrictions settings of your API key in the Google Cloud Console to ensure that all of the APIs and services you need to use are correctly specified in the list of enabled APIs. For more information, see https://developers.google.com/maps/api-key-best-practices. Places API error: ApiTargetBlockedMapError
+https://developers.google.com/maps/documentation/javascript/error-messages#api-target-blocked-map-error
+(anonymous) @ injected.js:37Understand this error
+0s89n4x~a1gkv.js:2 WebSocket is already in CLOSING or CLOSED state.
+send @ 0s89n4x~a1gkv.js:2Understand this error
+0s89n4x~a1gkv.js:2 WebSocket is already in CLOSING or CLOSED state.
+send @ 0s89n4x~a1gkv.js:2Understand this error
+0s89n4x~a1gkv.js:2 WebSocket is already in CLOSING or CLOSED state.
+send @ 0s89n4x~a1gkv.js:2Understand this error
+injected.js:37 As of March 1st, 2025, google.maps.places.AutocompleteService is not available to new customers. Please use google.maps.places.AutocompleteSuggestion instead. At this time, google.maps.places.AutocompleteService is not scheduled to be discontinued, but google.maps.places.AutocompleteSuggestion is recommended over google.maps.places.AutocompleteService. While google.maps.places.AutocompleteService will continue to receive bug fixes for any major regressions, existing bugs in google.maps.places.AutocompleteService will not be addressed. At least 12 months notice will be given before support is discontinued. Please see https://developers.google.com/maps/legacy for additional details and https://developers.google.com/maps/documentation/javascript/places-migration-overview for the migration guide.
+(anonymous) @ injected.js:37Understand this warning
+0s89n4x~a1gkv.js:2 WebSocket is already in CLOSING or CLOSED state.
+send @ 0s89n4x~a1gkv.js:2Understand this error
+injected.js:37 This API key is not authorized to use this service or API. Please check the API restrictions settings of your API key in the Google Cloud Console to ensure that all of the APIs and services you need to use are correctly specified in the list of enabled APIs. For more information, see https://developers.google.com/maps/api-key-best-practices. Places API error: ApiTargetBlockedMapError
+https://developers.google.com/maps/documentation/javascript/error-messages#api-target-blocked-map-error
+(anonymous) @ injected.js:37Understand this error
+0s89n4x~a1gkv.js:2 WebSocket is already in CLOSING or CLOSED state.
+send @ 0s89n4x~a1gkv.js:2Understand this error
+0s89n4x~a1gkv.js:2 WebSocket is already in CLOSING or CLOSED state.
+send @ 0s89n4x~a1gkv.js:2Understand this error
+0vkl1lus51yc-.js:21 Haven't heard from the server in a while, resetting connection...
+(anonymous) @ 0vkl1lus51yc-.js:21Understand this warning
+0s89n4x~a1gkv.js:2 WebSocket is already in CLOSING or CLOSED state.
+send @ 0s89n4x~a1gkv.js:2Understand this error
+injected.js:37 As of March 1st, 2025, google.maps.places.AutocompleteService is not available to new customers. Please use google.maps.places.AutocompleteSuggestion instead. At this time, google.maps.places.AutocompleteService is not scheduled to be discontinued, but google.maps.places.AutocompleteSuggestion is recommended over google.maps.places.AutocompleteService. While google.maps.places.AutocompleteService will continue to receive bug fixes for any major regressions, existing bugs in google.maps.places.AutocompleteService will not be addressed. At least 12 months notice will be given before support is discontinued. Please see https://developers.google.com/maps/legacy for additional details and https://developers.google.com/maps/documentation/javascript/places-migration-overview for the migration guide.
+(anonymous) @ injected.js:37Understand this warning
+0s89n4x~a1gkv.js:2 WebSocket is already in CLOSING or CLOSED state.
+send @ 0s89n4x~a1gkv.js:2Understand this error
+injected.js:37 This API key is not authorized to use this service or API. Please check the API restrictions settings of your API key in the Google Cloud Console to ensure that all of the APIs and services you need to use are correctly specified in the list of enabled APIs. For more information, see https://developers.google.com/maps/api-key-best-practices. Places API error: ApiTargetBlockedMapError
+https://developers.google.com/maps/documentation/javascript/error-messages#api-target-blocked-map-error
+(anonymous) @ injected.js:37
+_.Lm @ main.js:181
+(anonymous) @ places_impl.js:17
+e @ places_impl.js:7
+c @ common.js:110
+(anonymous) @ AutocompletionService.GetPredictionsJson?1s7975%20H&4sen-US&7scountry%3Aus&9saddress&15e3&21m1&2e1&r_url=https%3A%2F%2F477bb653-c52e-4542-8e05-ca6655437f89-00-3vmjx35mp56qu.kirk.replit.dev%2Ftrips%2Fnew&callback=_xdc_._e9wzqd&key=AIzaSyDtkp9b7pLefDYjTKa3_ZhVll0Y50RfQXQ&token=72503:1Understand this error
+151fin7g_97fi.js:2 WebSocket connection to 'wss://production-taskman.replit.com/api/river' failed: 
+(anonymous) @ 151fin7g_97fi.js:2Understand this error
