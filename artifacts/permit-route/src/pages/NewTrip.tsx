@@ -2123,8 +2123,8 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
 // ─── Step 8: Coverage Check ───────────────────────────────────────────────────
 
 function Step8({ formData }: { formData: FormData }) {
-  const requestedStates = formData.selectedStates.filter((s) => formData.permitRequested[s]);
-  const notRequestedStates = formData.selectedStates.filter((s) => !formData.permitRequested[s]);
+  const requestedStates = formData.selectedStates;
+  const notRequestedStates: string[] = [];
 
   type CoverageInfo = {
     permit: string; truckMatch: boolean; trailerMatch: boolean;
