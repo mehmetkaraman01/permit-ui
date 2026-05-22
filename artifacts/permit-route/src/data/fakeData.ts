@@ -330,9 +330,28 @@ export const initialRPAJobs: RPAJob[] = [
   { id: "RPA-GC-2054", state: "TX", tripId: "TRIP-GC-4004", adapter: "TexasPortalAdapter",      status: "Running",              color: "blue",   currentStep: "Filling Load Info",      lastUpdated: "May 9 2026",  companyId: "gulfcoast" },
   { id: "RPA-GC-2055", state: "LA", tripId: "TRIP-GC-4004", adapter: "LouisianaPortalAdapter",  status: "Queued",               color: "gray",   currentStep: "Waiting Worker",         lastUpdated: "May 10 2026", companyId: "gulfcoast" },
   // Sierra
-  { id: "RPA-SO-2056", state: "CA", tripId: "TRIP-SO-5002", adapter: "CaliforniaPortalAdapter", status: "Running",              color: "blue",   currentStep: "Navigating Portal",      lastUpdated: "May 10 2026", companyId: "sierra" },
-  { id: "RPA-SO-2057", state: "OR", tripId: "TRIP-SO-5002", adapter: "OregonPortalAdapter",     status: "Queued",               color: "gray",   currentStep: "Waiting Worker",         lastUpdated: "May 10 2026", companyId: "sierra" },
-  { id: "RPA-SO-2058", state: "CA", tripId: "TRIP-SO-5003", adapter: "CaliforniaPortalAdapter", status: "Submitted",            color: "blue",   currentStep: "Confirmation Captured",  lastUpdated: "May 9 2026",  companyId: "sierra" },
+  { id: "RPA-SO-2056", state: "CA", tripId: "TRIP-SO-5002", adapter: "CaliforniaPortalAdapter",  status: "Running",              color: "blue",   currentStep: "Navigating Portal",      lastUpdated: "May 10 2026", companyId: "sierra" },
+  { id: "RPA-SO-2057", state: "OR", tripId: "TRIP-SO-5002", adapter: "OregonPortalAdapter",      status: "Queued",               color: "gray",   currentStep: "Waiting Worker",         lastUpdated: "May 10 2026", companyId: "sierra" },
+  { id: "RPA-SO-2058", state: "CA", tripId: "TRIP-SO-5003", adapter: "CaliforniaPortalAdapter",  status: "Submitted",            color: "blue",   currentStep: "Confirmation Captured",  lastUpdated: "May 9 2026",  companyId: "sierra" },
+  // Lone Star — new RPA states
+  { id: "RPA-LS-2059", state: "FL", tripId: "TRIP-LS-1002", adapter: "FloridaPortalAdapter",     status: "Submitted",            color: "blue",   currentStep: "Confirmation Captured",  lastUpdated: "May 11 2026", companyId: "lonestar" },
+  { id: "RPA-LS-2060", state: "OK", tripId: "TRIP-LS-1002", adapter: "OklahomaPortalAdapter",    status: "Running",              color: "blue",   currentStep: "Filling Form",           lastUpdated: "May 11 2026", companyId: "lonestar" },
+  { id: "RPA-LS-2061", state: "IL", tripId: "TRIP-LS-1003", adapter: "IllinoisPortalAdapter",    status: "Queued",               color: "gray",   currentStep: "Waiting Worker",         lastUpdated: "May 11 2026", companyId: "lonestar" },
+  { id: "RPA-LS-2062", state: "WA", tripId: "TRIP-LS-1001", adapter: "WashingtonPortalAdapter",  status: "Running",              color: "blue",   currentStep: "Navigating Portal",      lastUpdated: "May 12 2026", companyId: "lonestar" },
+  { id: "RPA-LS-2063", state: "OH", tripId: "TRIP-LS-1002", adapter: "OhioPortalAdapter",        status: "Submitted",            color: "blue",   currentStep: "Confirmation Captured",  lastUpdated: "May 12 2026", companyId: "lonestar" },
+  // Blue Ridge — new RPA states
+  { id: "RPA-BR-2064", state: "FL", tripId: "TRIP-BR-2002", adapter: "FloridaPortalAdapter",     status: "Queued",               color: "gray",   currentStep: "Waiting Worker",         lastUpdated: "May 12 2026", companyId: "blueridge" },
+  { id: "RPA-BR-2065", state: "WA", tripId: "TRIP-BR-2003", adapter: "WashingtonPortalAdapter",  status: "Running",              color: "blue",   currentStep: "Filling Load Info",      lastUpdated: "May 12 2026", companyId: "blueridge" },
+  { id: "RPA-BR-2066", state: "IL", tripId: "TRIP-BR-2001", adapter: "IllinoisPortalAdapter",    status: "Waiting Admin Review", color: "yellow", currentStep: "Review Screen Captured", lastUpdated: "May 12 2026", companyId: "blueridge" },
+  // Gulf Coast — new RPA states
+  { id: "RPA-GC-2067", state: "FL", tripId: "TRIP-GC-4001", adapter: "FloridaPortalAdapter",     status: "Submitted",            color: "blue",   currentStep: "Confirmation Captured",  lastUpdated: "May 11 2026", companyId: "gulfcoast" },
+  { id: "RPA-GC-2068", state: "OK", tripId: "TRIP-GC-4002", adapter: "OklahomaPortalAdapter",    status: "Running",              color: "blue",   currentStep: "Filling Form",           lastUpdated: "May 11 2026", companyId: "gulfcoast" },
+  // Pacific Crane — new RPA states
+  { id: "RPA-PC-2069", state: "WA", tripId: "TRIP-PC-3003", adapter: "WashingtonPortalAdapter",  status: "Submitted",            color: "blue",   currentStep: "Confirmation Captured",  lastUpdated: "May 12 2026", companyId: "pacific" },
+  { id: "RPA-PC-2070", state: "OH", tripId: "TRIP-PC-3002", adapter: "OhioPortalAdapter",        status: "Running",              color: "blue",   currentStep: "Filling Load Info",      lastUpdated: "May 12 2026", companyId: "pacific" },
+  // Sierra — new RPA states
+  { id: "RPA-SO-2071", state: "FL", tripId: "TRIP-SO-5001", adapter: "FloridaPortalAdapter",     status: "Queued",               color: "gray",   currentStep: "Waiting Worker",         lastUpdated: "May 12 2026", companyId: "sierra" },
+  { id: "RPA-SO-2072", state: "IL", tripId: "TRIP-SO-5003", adapter: "IllinoisPortalAdapter",    status: "Running",              color: "blue",   currentStep: "Navigating Portal",      lastUpdated: "May 12 2026", companyId: "sierra" },
 ];
 
 // ─── Documents ────────────────────────────────────────────────────────────────

@@ -121,7 +121,7 @@ const STATE_ABBR: Record<string, string> = {
 const ALL_STATE_NAMES = Object.keys(STATE_ABBR).sort();
 const ROUTE_PALETTE = ["#2563eb", "#dc2626", "#16a34a", "#d97706"];
 
-const RPA_STATES = new Set(["TX", "CA"]);
+const RPA_STATES = new Set(["TX", "CA", "FL", "OK", "IL", "WA", "OH"]);
 
 const ROUTE_TEXT_BY_STATE: Record<string, (from: string, to: string) => string> = {
   AL: () => "I-20 W / I-59 W through Alabama",
@@ -2133,8 +2133,13 @@ function Step8({ formData }: { formData: FormData }) {
 
   function getCoverageInfo(state: string): CoverageInfo | null {
     const abbr = STATE_ABBR[state] ?? state;
-    if (abbr === "TX") return { permit: "TX-ANN-88421", truckMatch: true, trailerMatch: true, status: "Covered", color: "purple", action: "No new filing" };
-    if (abbr === "CA") return { permit: "CA-ANN-44192", truckMatch: true, trailerMatch: false, status: "Trailer Mismatch", color: "orange", action: "Create RPA filing" };
+    if (abbr === "TX") return { permit: "TX-ANN-88421", truckMatch: true,  trailerMatch: true,  status: "Covered",          color: "purple", action: "No new filing"    };
+    if (abbr === "CA") return { permit: "CA-ANN-44192", truckMatch: true,  trailerMatch: false, status: "Trailer Mismatch", color: "orange", action: "Create RPA filing" };
+    if (abbr === "FL") return { permit: "FL-ANN-30211", truckMatch: true,  trailerMatch: true,  status: "RPA Job Created",  color: "blue",   action: "RPA filing queued" };
+    if (abbr === "OK") return { permit: "OK-ANN-73101", truckMatch: true,  trailerMatch: true,  status: "RPA Job Created",  color: "blue",   action: "RPA filing queued" };
+    if (abbr === "IL") return { permit: "IL-ANN-60601", truckMatch: true,  trailerMatch: true,  status: "RPA Job Created",  color: "blue",   action: "RPA filing queued" };
+    if (abbr === "WA") return { permit: "WA-ANN-98101", truckMatch: true,  trailerMatch: true,  status: "RPA Job Created",  color: "blue",   action: "RPA filing queued" };
+    if (abbr === "OH") return { permit: "OH-ANN-43201", truckMatch: true,  trailerMatch: true,  status: "RPA Job Created",  color: "blue",   action: "RPA filing queued" };
     return null;
   }
 
@@ -2205,7 +2210,7 @@ function Step8({ formData }: { formData: FormData }) {
           </div>
 
           {/* Detail cards for RPA states only */}
-          {(requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "TX") || requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "CA")) && (
+          {requestedStates.some((s) => RPA_STATES.has(STATE_ABBR[s] ?? s)) && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "TX") && (
                 <Card className="border-purple-200 bg-purple-50 shadow-sm">
@@ -2222,6 +2227,51 @@ function Step8({ formData }: { formData: FormData }) {
                     <h4 className="font-semibold text-orange-900 mb-2 flex items-center gap-2"><Info className="w-4 h-4" /> California — Filing Required</h4>
                     <p className="text-sm text-orange-800 mb-3">CA permit CA-ANN-44192 expects trailer STEP-48, but RGN-55 is selected. New CA filing required.</p>
                     <Badge variant="outline" className="bg-white border-orange-200 text-orange-700">California RPA job created after submit.</Badge>
+                  </CardContent>
+                </Card>
+              )}
+              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "FL") && (
+                <Card className="border-blue-200 bg-blue-50 shadow-sm">
+                  <CardContent className="p-4">
+                    <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Florida — RPA Supported</h4>
+                    <p className="text-sm text-blue-800 mb-3">Florida portal is covered by RPA automation. A filing job will be dispatched automatically on submit.</p>
+                    <Badge variant="outline" className="bg-white border-blue-200 text-blue-700">FloridaPortalAdapter queued after submit.</Badge>
+                  </CardContent>
+                </Card>
+              )}
+              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "OK") && (
+                <Card className="border-blue-200 bg-blue-50 shadow-sm">
+                  <CardContent className="p-4">
+                    <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Oklahoma — RPA Supported</h4>
+                    <p className="text-sm text-blue-800 mb-3">Oklahoma portal is covered by RPA automation. A filing job will be dispatched automatically on submit.</p>
+                    <Badge variant="outline" className="bg-white border-blue-200 text-blue-700">OklahomaPortalAdapter queued after submit.</Badge>
+                  </CardContent>
+                </Card>
+              )}
+              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "IL") && (
+                <Card className="border-blue-200 bg-blue-50 shadow-sm">
+                  <CardContent className="p-4">
+                    <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Illinois (Chicago) — RPA Supported</h4>
+                    <p className="text-sm text-blue-800 mb-3">Illinois portal is covered by RPA automation. A filing job will be dispatched automatically on submit.</p>
+                    <Badge variant="outline" className="bg-white border-blue-200 text-blue-700">IllinoisPortalAdapter queued after submit.</Badge>
+                  </CardContent>
+                </Card>
+              )}
+              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "WA") && (
+                <Card className="border-blue-200 bg-blue-50 shadow-sm">
+                  <CardContent className="p-4">
+                    <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Washington — RPA Supported</h4>
+                    <p className="text-sm text-blue-800 mb-3">Washington portal is covered by RPA automation. A filing job will be dispatched automatically on submit.</p>
+                    <Badge variant="outline" className="bg-white border-blue-200 text-blue-700">WashingtonPortalAdapter queued after submit.</Badge>
+                  </CardContent>
+                </Card>
+              )}
+              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "OH") && (
+                <Card className="border-blue-200 bg-blue-50 shadow-sm">
+                  <CardContent className="p-4">
+                    <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Ohio — RPA Supported</h4>
+                    <p className="text-sm text-blue-800 mb-3">Ohio portal is covered by RPA automation. A filing job will be dispatched automatically on submit.</p>
+                    <Badge variant="outline" className="bg-white border-blue-200 text-blue-700">OhioPortalAdapter queued after submit.</Badge>
                   </CardContent>
                 </Card>
               )}
@@ -2412,6 +2462,17 @@ function Step9({ formData }: { formData: FormData }) {
                       <span className="font-medium text-slate-700">California Permit</span>
                     </div>
                     <StatusBadge status="Trailer Mismatch — Create RPA job" color="orange" />
+                  </div>
+                );
+              }
+              if (RPA_STATES.has(abbr)) {
+                return (
+                  <div key={state} className="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline" className="font-bold">{abbr}</Badge>
+                      <span className="font-medium text-slate-700">{state} Permit</span>
+                    </div>
+                    <StatusBadge status="RPA Job Created" color="green" />
                   </div>
                 );
               }
