@@ -385,6 +385,7 @@ function CompanySwitcher() {
   const companies = useStore((s) => s.companies);
   const selectedCompanyId = useStore((s) => s.selectedCompanyId);
   const setSelectedCompany = useStore((s) => s.setSelectedCompany);
+  const { toast } = useToast();
 
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -427,7 +428,13 @@ function CompanySwitcher() {
             return (
               <button
                 key={c.id}
-                onClick={() => { setSelectedCompany(c.id); setOpen(false); }}
+                onClick={() => {
+                  if (c.id !== selectedCompanyId) {
+                    setSelectedCompany(c.id);
+                    toast({ title: "Company Switched", description: `Now viewing ${c.name}` });
+                  }
+                  setOpen(false);
+                }}
                 className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors ${
                   isActive ? "bg-primary/10 text-primary" : "text-slate-300 hover:bg-slate-700"
                 }`}

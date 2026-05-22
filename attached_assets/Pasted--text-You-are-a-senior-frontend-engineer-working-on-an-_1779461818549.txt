@@ -1,0 +1,525 @@
+```text
+You are a senior frontend engineer working on an existing React/Tailwind prototype called “PermitRoute AI”.
+
+Do NOT rebuild the app from scratch.
+Do NOT remove or redesign existing working features.
+Only add the “Multi-Company User Support” feature described below.
+
+Keep all existing screens, navigation, dashboard, trips, equipment, annual permit logic, RPA screens, support form, documents page, AI route analysis, and existing styling.
+
+==================================================
+MULTI-COMPANY USER SUPPORT
+==================================================
+
+Goal:
+One logged-in user should be able to manage more than one trucking company. The user must be able to switch companies from the top-left area of the app. When the selected company changes, all visible company-specific data across the app must refresh to show data for the selected company.
+
+This is still a frontend/demo prototype. Use fake/in-memory data.
+
+==================================================
+1. ADD USER + COMPANY SWITCHER UI
+==================================================
+
+Add a company switcher near the top-left of the app, preferably inside the sidebar header or top header.
+
+Show:
+
+- User name
+- User role
+- Selected company
+- Company switcher dropdown/combo box
+
+Example:
+
+User:
+Mehmet Karaman
+
+Role:
+Carrier Admin
+
+Selected Company:
+Lone Star Heavy Haul LLC
+
+Company switcher options:
+1. Lone Star Heavy Haul LLC
+2. Blue Ridge Transport Inc.
+3. Pacific Crane Movers
+4. Gulf Coast Haulers
+5. Sierra Oversize Logistics
+
+UI preference:
+Use a professional workspace/company switcher, similar to Slack/GitHub organization switcher.
+
+The switcher should show:
+- company name
+- company initials/avatar
+- city/state if possible
+- selected company checkmark
+
+Example display:
+
+MK
+Mehmet Karaman
+Carrier Admin
+
+Company:
+[Lone Star Heavy Haul LLC ▼]
+
+Dropdown:
+✓ Lone Star Heavy Haul LLC — Dallas, TX
+  Blue Ridge Transport Inc. — Columbus, OH
+  Pacific Crane Movers — Los Angeles, CA
+  Gulf Coast Haulers — Houston, TX
+  Sierra Oversize Logistics — Fresno, CA
+
+==================================================
+2. COMPANY SWITCH BEHAVIOR
+==================================================
+
+When the user selects a different company:
+
+- update selectedCompany state
+- refresh Dashboard data
+- refresh Trip List data
+- refresh New Trip default company/contact data
+- refresh Equipment data
+- refresh Annual Permits data
+- refresh Documents data
+- refresh RPA Jobs data
+- refresh Company Profile page
+- refresh AI Route Analysis data if company-specific
+- clear or reset any in-progress filters/searches if needed
+- show selected company name consistently in page headers where useful
+
+Do not require a full browser reload.
+Use React state/context/store if available.
+
+Recommended implementation:
+Create a company context/provider or central state:
+
+selectedCompanyId
+companies[]
+getCurrentCompany()
+getTripsByCompany(companyId)
+getTractorsByCompany(companyId)
+getTrailersByCompany(companyId)
+getAnnualPermitsByCompany(companyId)
+getDocumentsByCompany(companyId)
+getRpaJobsByCompany(companyId)
+getDashboardStatsByCompany(companyId)
+
+If the project already has a state management pattern, follow the existing pattern.
+
+==================================================
+3. VISUAL REFRESH / FEEDBACK
+==================================================
+
+When company changes, show a small visual feedback:
+
+Option A:
+Show a toast:
+“Switched to Blue Ridge Transport Inc.”
+
+Option B:
+Show a brief loading skeleton:
+“Loading company data…”
+
+Option C:
+Both.
+
+The selected company should be obvious after switch.
+
+==================================================
+4. COMPANY-SCOPED FAKE DATA
+==================================================
+
+Add realistic fake data for each company.
+
+Each company must have its own:
+
+- company profile
+- dashboard stats
+- trips
+- tractors
+- trailers
+- annual permits
+- RPA jobs
+- documents
+- loads / load pro IDs
+- contacts
+- addresses
+
+Do not show data from another company after switching.
+
+==================================================
+5. FAKE COMPANY DATA
+==================================================
+
+Create these 5 companies:
+
+Company 1:
+Name: Lone Star Heavy Haul LLC
+Initials: LS
+City/State: Dallas, TX
+Email: permits@lonestarheavyhaul.com
+Phone: 214-555-0198
+USDOT: 3489217
+FEID: 82-4567890
+MC: MC-774455
+Texas ID: TX-998271
+California ID: CA-445812
+Insurance: Great Plains Commercial Insurance
+Policy: GP-889214-OS
+Expiration: Dec 31, 2026
+
+Company 2:
+Name: Blue Ridge Transport Inc.
+Initials: BR
+City/State: Columbus, OH
+Email: dispatch@blueridgetransport.com
+Phone: 614-555-0144
+USDOT: 2748812
+FEID: 31-9087764
+MC: MC-551284
+Texas ID: TX-551284
+California ID: CA-662190
+Insurance: Buckeye Commercial Mutual
+Policy: BCM-771200
+Expiration: Nov 30, 2026
+
+Company 3:
+Name: Pacific Crane Movers
+Initials: PC
+City/State: Los Angeles, CA
+Email: permits@pacificcranemovers.com
+Phone: 323-555-0118
+USDOT: 3981120
+FEID: 95-3344551
+MC: MC-910245
+Texas ID: TX-772901
+California ID: CA-100872
+Insurance: Western Heavy Transport Insurance
+Policy: WHT-448801
+Expiration: Oct 15, 2026
+
+Company 4:
+Name: Gulf Coast Haulers
+Initials: GC
+City/State: Houston, TX
+Email: permits@gulfcoasthaulers.com
+Phone: 713-555-0187
+USDOT: 3017744
+FEID: 76-1190044
+MC: MC-335901
+Texas ID: TX-301774
+California ID: CA-772145
+Insurance: Gulf Commercial Coverage
+Policy: GCC-990128
+Expiration: Sep 30, 2026
+
+Company 5:
+Name: Sierra Oversize Logistics
+Initials: SO
+City/State: Fresno, CA
+Email: ops@sierraoversize.com
+Phone: 559-555-0172
+USDOT: 4112880
+FEID: 94-5588120
+MC: MC-780119
+Texas ID: TX-889120
+California ID: CA-552780
+Insurance: Sierra Risk Partners
+Policy: SRP-778210
+Expiration: Aug 31, 2026
+
+==================================================
+6. COMPANY-SPECIFIC EQUIPMENT DATA
+==================================================
+
+Each company should have at least:
+
+- 5 tractors
+- 5 trailers
+
+If the existing app already has more equipment, keep it and scope it to a company.
+
+Example for Lone Star Heavy Haul LLC:
+
+Tractors:
+1. T-104 | 2022 Peterbilt 389 | TX KJ9218 | VIN 1XPXD49X1ND784221 | Active | MPG 6.5
+2. T-205 | 2021 Freightliner Cascadia | TX LZ8821 | VIN 3AKJHHDR1MSMX7742 | Active | MPG 7.0
+3. T-301 | 2020 Kenworth W900 | TX TX8842 | VIN 1XKWD49X5LJ998102 | Active | MPG 6.2
+4. T-401 | 2023 Peterbilt 579 | TX PB7721 | VIN 1XPBD49X6PD441882 | Active | MPG 7.3
+5. T-502 | 2019 Volvo VNL | TX TX5521 | VIN 4V4NC9EH2KN219003 | Maintenance | MPG 7.1
+
+Trailers:
+1. RGN-55 | 2020 Fontaine RGN | 55 ft | TX 77B-4412 | Active
+2. STEP-48 | 2021 Dorsey Step Deck | 48 ft | TX 44T-9912 | Active
+3. FLAT-53 | 2019 Utility Flatbed | 53 ft | TX 11F-8831 | Active
+4. LOW-48 | 2020 XL Specialized Lowboy | 48 ft | TX 19L-6611 | Active
+5. EXT-60 | 2021 Faymonville Extendable | 60 ft | TX 28E-8842 | Maintenance
+
+Create similar fake tractors/trailers for the other 4 companies.
+Make sure each equipment record has a companyId.
+
+Acceptance:
+When switching to Blue Ridge Transport Inc., Lone Star equipment should disappear and Blue Ridge equipment should appear.
+
+==================================================
+7. COMPANY-SPECIFIC TRIP DATA
+==================================================
+
+Each company should have at least 5 trips.
+
+Each trip should include:
+
+- companyId
+- trip number
+- route
+- pickup
+- delivery
+- truck
+- trailer
+- states
+- overall status
+- state statuses
+- start date
+- last updated
+- load pro ID
+- BOL number
+- load description
+
+Example Lone Star trips:
+
+1. TRIP-LS-1001 | Houston, TX → Fresno, CA | T-104 | RGN-55 | TX,NM,AZ,CA | Partially Filed | TX: Covered by Annual Permit, NM: No Permit Requested, AZ: Manual/Future Automation, CA: Waiting Admin Review | May 10, 2026
+2. TRIP-LS-1002 | Dallas, TX → Austin, TX | T-205 | STEP-48 | TX | Approved | TX: Approved | May 11, 2026
+3. TRIP-LS-1003 | San Antonio, TX → Sacramento, CA | T-301 | FLAT-53 | TX,NM,AZ,CA | Submitted to State | TX: Submitted, CA: Submitted | May 13, 2026
+4. TRIP-LS-1004 | Fort Worth, TX → Laredo, TX | T-401 | LOW-48 | TX | Covered | TX: Covered by Annual Permit | May 15, 2026
+5. TRIP-LS-1005 | Corpus Christi, TX → Los Angeles, CA | T-502 | EXT-60 | TX,NM,AZ,CA | Draft | TX: Not Started, CA: Not Started | May 18, 2026
+
+Create 5 unique trips for each of the other 4 companies.
+Make sure trip numbers clearly indicate company, for example:
+TRIP-BR-2001
+TRIP-PC-3001
+TRIP-GC-4001
+TRIP-SO-5001
+
+Acceptance:
+Dashboard and Trips page must show only selected company trips.
+
+==================================================
+8. COMPANY-SPECIFIC ANNUAL PERMIT DATA
+==================================================
+
+Each company should have at least 3 annual permits.
+
+Each annual permit should include:
+
+- companyId
+- permit number
+- truck
+- trailer
+- state
+- permit type
+- valid from
+- valid until
+- coverage limits
+- status
+
+Example Lone Star annual permits:
+
+1. TX-ANN-LS-88421 | T-104 | RGN-55 | TX | Oversize + Overweight | Jan 1, 2026 → Dec 31, 2026 | Active
+2. CA-ANN-LS-44192 | T-205 | STEP-48 | CA | Overweight | Jan 1, 2026 → Dec 31, 2026 | Active
+3. TX-ANN-LS-55710 | T-301 | FLAT-53 | TX | Oversize | Jan 1, 2025 → Dec 31, 2025 | Expired
+
+Create 3 annual permits for each company.
+
+Acceptance:
+Annual Permits page must update when selected company changes.
+
+==================================================
+9. COMPANY-SPECIFIC RPA JOB DATA
+==================================================
+
+Each company should have at least 3 RPA jobs.
+
+Each RPA job should include:
+
+- companyId
+- job number
+- state
+- trip number
+- adapter
+- status
+- current step
+- last updated
+
+Example Lone Star RPA jobs:
+
+1. RPA-LS-2044 | CA | TRIP-LS-1001 | CaliforniaPortalAdapter | Waiting Admin Review | Review Screen Captured
+2. RPA-LS-2045 | TX | TRIP-LS-1003 | TexasPortalAdapter | Submitted | Confirmation Captured
+3. RPA-LS-2046 | CA | TRIP-LS-1005 | CaliforniaPortalAdapter | Queued | Waiting Worker
+
+Create 3 for each company.
+
+Acceptance:
+RPA Jobs page and RPA widgets should update when company changes.
+
+==================================================
+10. COMPANY-SPECIFIC DOCUMENT DATA
+==================================================
+
+Each company should have at least 4 documents.
+
+Each document should include:
+
+- companyId
+- document name
+- document type
+- related trip or permit
+- status
+- uploaded date
+
+Example Lone Star documents:
+
+1. texas-annual-permit-TX-ANN-LS-88421.pdf | Annual Permit | Active
+2. california-review-screen-RPA-LS-2044.png | RPA Screenshot | Available
+3. request-summary-TRIP-LS-1001.pdf | Trip Summary | Available
+4. insurance-certificate-lonestar.pdf | Insurance | Active
+
+Create 4 for each company.
+
+Acceptance:
+Documents page must show only selected company documents.
+
+==================================================
+11. DASHBOARD REFRESH REQUIREMENTS
+==================================================
+
+When selected company changes, update dashboard KPI cards.
+
+Each company should have different dashboard numbers.
+
+Example:
+Lone Star:
+Total Trips: 18
+Filing In Progress: 4
+Approved Trips: 8
+Need More Info: 1
+
+Blue Ridge:
+Total Trips: 11
+Filing In Progress: 2
+Approved Trips: 5
+Need More Info: 0
+
+Pacific Crane:
+Total Trips: 24
+Filing In Progress: 6
+Approved Trips: 12
+Need More Info: 3
+
+Gulf Coast:
+Total Trips: 15
+Filing In Progress: 3
+Approved Trips: 7
+Need More Info: 2
+
+Sierra Oversize:
+Total Trips: 9
+Filing In Progress: 1
+Approved Trips: 4
+Need More Info: 1
+
+Dashboard should clearly change after company switch.
+
+==================================================
+12. COMPANY PROFILE PAGE REFRESH
+==================================================
+
+Company Profile page should show the selected company profile.
+
+When selected company changes:
+- company name changes
+- address changes
+- phone/email changes
+- USDOT/FEID/MC changes
+- insurance changes
+
+Do not show stale company profile data.
+
+==================================================
+13. NEW TRIP PAGE DEFAULTS
+==================================================
+
+When creating a new trip, default company-specific fields should come from selected company.
+
+Trip Info should prefill:
+
+- Applicant Company = selected company name
+- Contact Email = selected company email
+- Contact Phone = selected company phone
+
+Equipment combo boxes should show only selected company active tractors/trailers.
+
+Annual permit coverage check should use only selected company annual permits.
+
+==================================================
+14. VALIDATION / SAFETY
+==================================================
+
+Add validation to avoid stale cross-company data.
+
+If user changes company while inside New Trip wizard:
+- show confirmation modal:
+
+“You are switching companies. Current unsaved trip data will be reset. Continue?”
+
+Buttons:
+- Cancel
+- Switch Company
+
+If user confirms:
+- reset New Trip wizard
+- update company context
+- reload company-specific equipment/defaults
+
+If user cancels:
+- keep current company
+
+If user is not inside New Trip wizard:
+- switch immediately
+
+Do not allow a trip to be submitted with equipment from another company.
+
+Validation rule:
+Selected tractor.companyId must equal selectedCompanyId.
+Selected trailer.companyId must equal selectedCompanyId.
+Trip.companyId must equal selectedCompanyId.
+
+If mismatch occurs, show:
+“Selected equipment does not belong to the current company. Please reselect equipment.”
+
+==================================================
+15. ACCEPTANCE CRITERIA
+==================================================
+
+A. Company switcher appears near top-left with user info.
+B. User can select from 5 fake companies.
+C. Switching company updates dashboard KPIs.
+D. Switching company updates trip list.
+E. Switching company updates equipment list.
+F. Switching company updates annual permits.
+G. Switching company updates RPA jobs.
+H. Switching company updates documents.
+I. Switching company updates company profile.
+J. New Trip defaults to selected company name, email, and phone.
+K. New Trip equipment combo boxes show only active equipment for selected company.
+L. Annual permit coverage uses only selected company annual permits.
+M. If switching company during New Trip, show unsaved-data confirmation modal.
+N. Prevent cross-company tractor/trailer selection.
+O. No existing unrelated features are removed or broken.
+P. UI remains responsive and polished.
+
+Please implement only this Multi-Company User Support feature and preserve all existing functionality.
+```

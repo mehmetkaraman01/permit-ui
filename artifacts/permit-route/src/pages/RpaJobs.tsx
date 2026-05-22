@@ -10,7 +10,14 @@ import { Input } from "@/components/ui/input";
 
 export default function RpaJobs() {
   const [, setLocation] = useLocation();
-  const jobs = useStore((state) => state.rpaJobs);
+  const allJobs = useStore((state) => state.rpaJobs);
+  const selectedCompanyId = useStore((state) => state.selectedCompanyId);
+  const jobs = allJobs.filter(j => j.companyId === selectedCompanyId);
+
+  const runningCount = jobs.filter(j => j.status === "Running").length;
+  const reviewCount  = jobs.filter(j => j.status === "Waiting Admin Review").length;
+  const failedCount  = jobs.filter(j => j.status === "Failed").length;
+  const queuedCount  = jobs.filter(j => j.status === "Queued").length;
 
   return (
     <div className="space-y-6">
@@ -31,25 +38,25 @@ export default function RpaJobs() {
         <Card className="border-l-4 border-l-blue-500 shadow-sm">
           <CardContent className="p-4 flex flex-col gap-1">
             <span className="text-sm font-medium text-slate-500">Running</span>
-            <span className="text-2xl font-bold text-slate-900">1</span>
+            <span className="text-2xl font-bold text-slate-900">{runningCount}</span>
           </CardContent>
         </Card>
         <Card className="border-l-4 border-l-yellow-500 shadow-sm">
           <CardContent className="p-4 flex flex-col gap-1">
             <span className="text-sm font-medium text-slate-500">Waiting Admin Review</span>
-            <span className="text-2xl font-bold text-slate-900">2</span>
+            <span className="text-2xl font-bold text-slate-900">{reviewCount}</span>
           </CardContent>
         </Card>
         <Card className="border-l-4 border-l-red-500 shadow-sm">
           <CardContent className="p-4 flex flex-col gap-1">
             <span className="text-sm font-medium text-slate-500">Failed / Errors</span>
-            <span className="text-2xl font-bold text-slate-900">1</span>
+            <span className="text-2xl font-bold text-slate-900">{failedCount}</span>
           </CardContent>
         </Card>
         <Card className="border-l-4 border-l-slate-300 shadow-sm">
           <CardContent className="p-4 flex flex-col gap-1">
             <span className="text-sm font-medium text-slate-500">Queued</span>
-            <span className="text-2xl font-bold text-slate-900">1</span>
+            <span className="text-2xl font-bold text-slate-900">{queuedCount}</span>
           </CardContent>
         </Card>
       </div>

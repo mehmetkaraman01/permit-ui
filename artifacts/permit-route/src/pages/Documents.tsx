@@ -5,7 +5,9 @@ import { Input } from "@/components/ui/input";
 import { useStore } from "@/data/fakeData";
 
 export default function Documents() {
-  const documents = useStore((state) => state.documents);
+  const allDocuments = useStore((state) => state.documents);
+  const selectedCompanyId = useStore((state) => state.selectedCompanyId);
+  const documents = allDocuments.filter(d => d.companyId === selectedCompanyId);
 
   const getIcon = (type: string) => {
     switch(type) {

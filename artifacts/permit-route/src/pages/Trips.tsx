@@ -13,12 +13,14 @@ import { Search, Plus, ChevronDown, ChevronRight, Download, Filter, FileText, Cp
 export default function Trips() {
   const [, setLocation] = useLocation();
   const trips = useStore((state) => state.trips);
+  const selectedCompanyId = useStore((state) => state.selectedCompanyId);
   
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [stateFilter, setStateFilter] = useState("all");
 
   const filteredTrips = trips.filter(trip => {
+    if (trip.companyId !== selectedCompanyId) return false;
     const matchesSearch = trip.id.toLowerCase().includes(searchTerm.toLowerCase()) || 
                           trip.route.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           trip.truck.toLowerCase().includes(searchTerm.toLowerCase()) ||

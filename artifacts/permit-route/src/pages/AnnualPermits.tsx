@@ -7,7 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Upload, AlertCircle } from "lucide-react";
 
 export default function AnnualPermits() {
-  const permits = useStore((state) => state.annualPermits);
+  const allPermits = useStore((state) => state.annualPermits);
+  const selectedCompanyId = useStore((state) => state.selectedCompanyId);
+  const permits = allPermits.filter(p => p.companyId === selectedCompanyId);
 
   return (
     <div className="space-y-6">

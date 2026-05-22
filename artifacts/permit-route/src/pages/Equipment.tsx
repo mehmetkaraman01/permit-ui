@@ -129,6 +129,7 @@ function AddTractorModal({ open, onClose }: { open: boolean; onClose: () => void
       vin,
       mpg,
       status,
+      companyId: useStore.getState().selectedCompanyId,
       axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "0' 0\"" : (a.spacing || "0") })),
     };
     addTractor(newT);
@@ -369,6 +370,7 @@ function AddTrailerModal({ open, onClose }: { open: boolean; onClose: () => void
       vin,
       type,
       status,
+      companyId: useStore.getState().selectedCompanyId,
       axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "0' 0\"" : (a.spacing || "0") })),
     };
     addTrailer(newT);
@@ -642,8 +644,11 @@ function AxleDetailModal({ eq, open, onClose }: { eq: EquipmentItem | null; open
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function Equipment() {
-  const tractors = useStore((state) => state.tractors);
-  const trailers = useStore((state) => state.trailers);
+  const allTractors = useStore((state) => state.tractors);
+  const allTrailers = useStore((state) => state.trailers);
+  const selectedCompanyId = useStore((state) => state.selectedCompanyId);
+  const tractors = allTractors.filter((t) => t.companyId === selectedCompanyId);
+  const trailers = allTrailers.filter((t) => t.companyId === selectedCompanyId);
 
   const [showAddTractor, setShowAddTractor] = useState(false);
   const [showAddTrailer, setShowAddTrailer] = useState(false);

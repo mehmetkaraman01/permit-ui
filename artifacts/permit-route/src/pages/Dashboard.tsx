@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { useStore } from "@/data/fakeData";
+import { useStore, dashboardStats } from "@/data/fakeData";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,10 +14,20 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 export default function Dashboard() {
   const [, setLocation] = useLocation();
   const trips = useStore((state) => state.trips);
+  const rpaJobs = useStore((state) => state.rpaJobs);
+  const selectedCompanyId = useStore((state) => state.selectedCompanyId);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  const filteredTrips = trips.filter(trip => {
+  const companyTrips = trips.filter(t => t.companyId === selectedCompanyId);
+  const stats = dashboardStats[selectedCompanyId] ?? { totalTrips: 0, filingInProgress: 0, waitingAdminReview: 0, approvedCovered: 0 };
+
+  const draftCount   = companyTrips.filter(t => t.status === "Draft").length;
+  const coveredCount = companyTrips.filter(t => t.stateStatuses.some(ss => ss.status === "Covered by Annual Permit")).length;
+  const infoCount    = companyTrips.filter(t => t.stateStatuses.some(ss => ss.status === "Need More Info")).length;
+  const failedRpa    = rpaJobs.filter(j => j.companyId === selectedCompanyId && j.status === "Failed").length;
+
+  const filteredTrips = companyTrips.filter(trip => {
     const matchesSearch = trip.id.toLowerCase().includes(searchTerm.toLowerCase()) || 
                           trip.route.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter === "all" || trip.status === statusFilter;
@@ -43,7 +53,7 @@ export default function Dashboard() {
           <CardContent className="p-4 flex flex-col gap-1">
             <span className="text-sm font-medium text-slate-500">Total Trips</span>
             <div className="flex items-end gap-2">
-              <span className="text-3xl font-bold text-slate-900">42</span>
+              <span className="text-3xl font-bold text-slate-900">{stats.totalTrips}</span>
               <span className="text-sm text-slate-500 mb-1">active</span>
             </div>
           </CardContent>
@@ -53,7 +63,7 @@ export default function Dashboard() {
             <span className="text-sm font-medium text-slate-500">Filing In Progress</span>
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-blue-500" />
-              <span className="text-2xl font-bold text-slate-900">7</span>
+              <span className="text-2xl font-bold text-slate-900">{stats.filingInProgress}</span>
             </div>
           </CardContent>
         </Card>
@@ -62,7 +72,7 @@ export default function Dashboard() {
             <span className="text-sm font-medium text-slate-500">Waiting Admin Review</span>
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-yellow-500" />
-              <span className="text-2xl font-bold text-slate-900">3</span>
+              <span className="text-2xl font-bold text-slate-900">{stats.waitingAdminReview}</span>
             </div>
           </CardContent>
         </Card>
@@ -71,7 +81,7 @@ export default function Dashboard() {
             <span className="text-sm font-medium text-slate-500">Approved / Covered</span>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              <span className="text-2xl font-bold text-slate-900">29</span>
+              <span className="text-2xl font-bold text-slate-900">{stats.approvedCovered}</span>
             </div>
           </CardContent>
         </Card>
@@ -80,19 +90,19 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-slate-100 rounded-lg p-3 border border-slate-200 flex justify-between items-center">
           <span className="text-sm text-slate-600">Draft</span>
-          <span className="font-semibold">5</span>
+          <span className="font-semibold">{draftCount}</span>
         </div>
         <div className="bg-purple-50 rounded-lg p-3 border border-purple-100 flex justify-between items-center">
           <span className="text-sm text-purple-700">Covered by Annual Permit</span>
-          <span className="font-semibold text-purple-900">11</span>
+          <span className="font-semibold text-purple-900">{coveredCount}</span>
         </div>
         <div className="bg-orange-50 rounded-lg p-3 border border-orange-100 flex justify-between items-center">
           <span className="text-sm text-orange-700">Need More Info</span>
-          <span className="font-semibold text-orange-900">2</span>
+          <span className="font-semibold text-orange-900">{infoCount}</span>
         </div>
         <div className="bg-red-50 rounded-lg p-3 border border-red-100 flex justify-between items-center">
           <span className="text-sm text-red-700">Failed RPA Jobs</span>
-          <span className="font-semibold text-red-900">1</span>
+          <span className="font-semibold text-red-900">{failedRpa}</span>
         </div>
       </div>
 

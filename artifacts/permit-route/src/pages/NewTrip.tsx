@@ -327,6 +327,7 @@ function AddTractorModal({ open, onClose, onSaved }: { open: boolean; onClose: (
       licenseState,
       vin,
       status,
+      companyId: useStore.getState().selectedCompanyId,
       axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "0' 0\"" : a.spacing })),
     };
     addTractor(newT);
@@ -469,6 +470,7 @@ function AddTrailerModal({ open, onClose, onSaved }: { open: boolean; onClose: (
       serialNumber: serial,
       type,
       status,
+      companyId: useStore.getState().selectedCompanyId,
       axles: axles.map((a, i): AxleInfo => ({ weight: a.weight || "0", spacing: i === 0 ? "0' 0\"" : a.spacing })),
     };
     addTrailer(newT);

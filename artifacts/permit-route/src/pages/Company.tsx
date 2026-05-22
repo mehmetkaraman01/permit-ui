@@ -1,13 +1,18 @@
 import { useState } from "react";
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Save, Edit2, Building2, MapPin, Phone, Mail, FileText, ShieldCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useStore } from "@/data/fakeData";
 
 export default function Company() {
   const { toast } = useToast();
   const [isEditing, setIsEditing] = useState(false);
+
+  const companies = useStore((s) => s.companies);
+  const selectedCompanyId = useStore((s) => s.selectedCompanyId);
+  const company = companies.find((c) => c.id === selectedCompanyId) ?? companies[0];
 
   const handleSave = () => {
     setIsEditing(false);
@@ -51,27 +56,27 @@ export default function Company() {
           <CardContent className="space-y-4 pt-6">
             <div className="space-y-2">
               <label className="text-sm font-medium text-slate-700">Company Name</label>
-              <Input defaultValue="Lone Star Heavy Haul LLC" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+              <Input key={company.id + "-name"} defaultValue={company.name} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium text-slate-700 flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-slate-400" /> Address
               </label>
-              <Input defaultValue="2200 Industrial Blvd" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+              <Input key={company.id + "-addr"} defaultValue={company.address} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium text-slate-700">City</label>
-                <Input defaultValue="Dallas" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                <Input key={company.id + "-city"} defaultValue={company.city} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-700">State</label>
-                  <Input defaultValue="TX" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                  <Input key={company.id + "-state"} defaultValue={company.state} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-700">Zip</label>
-                  <Input defaultValue="75207" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                  <Input key={company.id + "-zip"} defaultValue={company.zip} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
                 </div>
               </div>
             </div>
@@ -80,13 +85,13 @@ export default function Company() {
                 <label className="text-sm font-medium text-slate-700 flex items-center gap-2">
                   <Phone className="w-4 h-4 text-slate-400" /> Phone
                 </label>
-                <Input defaultValue="214-555-0198" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                <Input key={company.id + "-phone"} defaultValue={company.phone} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-slate-700 flex items-center gap-2">
                   <Mail className="w-4 h-4 text-slate-400" /> Email
                 </label>
-                <Input defaultValue="permits@lonestarheavyhaul.com" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                <Input key={company.id + "-email"} defaultValue={company.email} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
               </div>
             </div>
           </CardContent>
@@ -104,25 +109,25 @@ export default function Company() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-700">USDOT</label>
-                  <Input defaultValue="3489217" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                  <Input key={company.id + "-dot"} defaultValue={company.dot} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-700">MC Number</label>
-                  <Input defaultValue="MC-774455" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                  <Input key={company.id + "-mc"} defaultValue={company.mc} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
                 </div>
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-slate-700">FEID (EIN)</label>
-                <Input defaultValue="82-4567890" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                <Input key={company.id + "-feid"} defaultValue={company.feid} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
               </div>
               <div className="grid grid-cols-2 gap-4 pt-2 border-t border-slate-100">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-700">TX Portal ID</label>
-                  <Input defaultValue="TX-998271" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                  <Input key={company.id + "-tx"} defaultValue={company.txId} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-700">CA STARS ID</label>
-                  <Input defaultValue="CA-445812" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                  <Input key={company.id + "-ca"} defaultValue={company.caId} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
                 </div>
               </div>
             </CardContent>
@@ -138,16 +143,16 @@ export default function Company() {
             <CardContent className="space-y-4 pt-6">
               <div className="space-y-2">
                 <label className="text-sm font-medium text-slate-700">Provider</label>
-                <Input defaultValue="Great Plains Commercial Insurance" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                <Input key={company.id + "-ins"} defaultValue={company.insurance} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-700">Policy Number</label>
-                  <Input defaultValue="GP-889214-OS" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                  <Input key={company.id + "-pol"} defaultValue={company.policy} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-700">Expiration Date</label>
-                  <Input type="date" defaultValue="2026-12-31" disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
+                  <Input key={company.id + "-exp"} defaultValue={company.policyExpiry} disabled={!isEditing} className={!isEditing ? "bg-slate-50" : ""} />
                 </div>
               </div>
             </CardContent>
