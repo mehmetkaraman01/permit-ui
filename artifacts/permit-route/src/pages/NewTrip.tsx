@@ -1152,20 +1152,6 @@ function Step2({ formData, update, isLoaded }: { formData: FormData; update: (p:
                 <X className="w-3.5 h-3.5" /> Remove
               </button>
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-700">Stop Type</label>
-              <select
-                value={stop.stopType}
-                onChange={(e) => updateStop(stop.id, { stopType: e.target.value })}
-                className="w-full h-8 text-sm px-2 rounded-md border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-primary"
-              >
-                <option>Pickup Stop</option>
-                <option>Delivery Stop</option>
-                <option>Pickup &amp; Delivery Stop</option>
-                <option>Inspection Stop</option>
-                <option>Fuel Stop</option>
-              </select>
-            </div>
             <div className="flex gap-3">
               <div className="flex-1 space-y-2 min-w-0">
                 <div className="space-y-1.5">
