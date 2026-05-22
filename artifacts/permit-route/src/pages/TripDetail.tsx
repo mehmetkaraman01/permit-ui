@@ -14,6 +14,13 @@ import {
 
 const RPA_STATES = new Set(["TX", "CA", "FL", "OK", "IL", "WA", "OH"]);
 
+function isDupeState(states: string[], idx: number): boolean {
+  return states.filter((s) => s === states[idx]).length > 1;
+}
+function stateOccurrence(states: string[], idx: number): number {
+  return states.slice(0, idx + 1).filter((s) => s === states[idx]).length;
+}
+
 const STATE_ADAPTER: Record<string, string> = {
   TX: "TexasPortalAdapter",
   CA: "CaliforniaPortalAdapter",
@@ -168,9 +175,16 @@ export default function TripDetail() {
                 <div className="flex justify-between col-span-2 pt-2">
                   <span className="text-slate-500">States on Route</span>
                   <div className="flex flex-wrap gap-1 justify-end">
-                    {trip.states.map((s) => (
-                      <Badge key={s} className="bg-blue-600 text-white text-xs">{s}</Badge>
-                    ))}
+                    {trip.states.map((s, i) => {
+                      const dupe = isDupeState(trip.states, i);
+                      const occ  = stateOccurrence(trip.states, i);
+                      return (
+                        <span key={i} className={`inline-flex items-center gap-1 ${dupe ? "ring-2 ring-amber-400 ring-offset-1 rounded-full" : ""}`}>
+                          <Badge className="bg-blue-600 text-white text-xs">{s}</Badge>
+                          {dupe && <span className="text-[10px] text-amber-700 font-bold">×{occ}</span>}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
               </CardContent>
@@ -180,12 +194,19 @@ export default function TripDetail() {
               <Card>
                 <CardContent className="p-4 space-y-2">
                   <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">State Filing Summary</p>
-                  {trip.stateStatuses.map((ss) => (
-                    <div key={ss.state} className="flex items-center justify-between text-sm">
-                      <Badge variant="outline" className="font-bold text-xs">{ss.state}</Badge>
-                      <StatusBadge status={ss.status} color={ss.color} />
-                    </div>
-                  ))}
+                  {trip.stateStatuses.map((ss, i) => {
+                    const dupe = trip.stateStatuses.filter((x) => x.state === ss.state).length > 1;
+                    const occ  = trip.stateStatuses.slice(0, i + 1).filter((x) => x.state === ss.state).length;
+                    return (
+                      <div key={i} className="flex items-center justify-between text-sm gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant="outline" className="font-bold text-xs">{ss.state}</Badge>
+                          {dupe && <span className="text-[10px] text-amber-700 font-semibold bg-amber-50 border border-amber-200 px-1 rounded">×{occ}</span>}
+                        </div>
+                        <StatusBadge status={ss.status} color={ss.color} />
+                      </div>
+                    );
+                  })}
                   {trip.stateStatuses.length === 0 && (
                     <p className="text-xs text-slate-400 italic">No state statuses recorded.</p>
                   )}
@@ -234,14 +255,19 @@ export default function TripDetail() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {trip.states.map((state) => {
+                    {trip.states.map((state, idx) => {
                       const { type, permit } = getCoverage(state);
                       const truckOk   = permit ? permit.truck === trip.truck : false;
                       const trailerOk = permit ? permit.trailer === trip.trailer : false;
+                      const dupe = isDupeState(trip.states, idx);
+                      const occ  = stateOccurrence(trip.states, idx);
                       return (
-                        <TableRow key={state} className={type === "mismatch" ? "bg-orange-50/30" : type === "covered" ? "bg-purple-50/20" : ""}>
+                        <TableRow key={idx} className={[type === "mismatch" ? "bg-orange-50/30" : type === "covered" ? "bg-purple-50/20" : "", dupe ? "border-l-4 border-l-amber-400" : ""].join(" ")}>
                           <TableCell>
-                            <Badge variant="outline" className="font-bold border-slate-300">{state}</Badge>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <Badge variant="outline" className="font-bold border-slate-300">{state}</Badge>
+                              {dupe && <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[10px] font-semibold">Pass {occ}</Badge>}
+                            </div>
                           </TableCell>
                           <TableCell className="text-sm">
                             {permit ? (
@@ -271,14 +297,19 @@ export default function TripDetail() {
 
               {/* Detail cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {trip.states.map((state) => {
+                {trip.states.map((state, idx) => {
                   const { type, permit } = getCoverage(state);
+                  const dupe = isDupeState(trip.states, idx);
+                  const occ  = stateOccurrence(trip.states, idx);
+                  const dupeTag = dupe ? (
+                    <span className="ml-1 text-[10px] text-amber-700 font-bold bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded">Pass {occ}</span>
+                  ) : null;
                   if (type === "covered") return (
-                    <Card key={state} className="border-purple-200 bg-purple-50 shadow-sm relative overflow-hidden">
+                    <Card key={idx} className={`border-purple-200 bg-purple-50 shadow-sm relative overflow-hidden ${dupe ? "ring-2 ring-amber-400" : ""}`}>
                       <div className="absolute top-0 left-0 w-1 h-full bg-purple-500" />
                       <CardContent className="p-4">
-                        <h4 className="font-semibold text-purple-900 mb-1 flex items-center gap-2">
-                          <CheckCircle2 className="w-4 h-4" /> {state} — Covered by Annual Permit
+                        <h4 className="font-semibold text-purple-900 mb-1 flex items-center gap-2 flex-wrap">
+                          <CheckCircle2 className="w-4 h-4" /> {state}{dupeTag} — Covered by Annual Permit
                         </h4>
                         <p className="text-sm text-purple-800 mb-2">
                           Permit {permit!.id} covers {trip.truck} + {trip.trailer}. Dimensions within authorized limits.
@@ -288,11 +319,11 @@ export default function TripDetail() {
                     </Card>
                   );
                   if (type === "mismatch") return (
-                    <Card key={state} className="border-orange-200 bg-orange-50 shadow-sm relative overflow-hidden">
+                    <Card key={idx} className={`border-orange-200 bg-orange-50 shadow-sm relative overflow-hidden ${dupe ? "ring-2 ring-amber-400" : ""}`}>
                       <div className="absolute top-0 left-0 w-1 h-full bg-orange-500" />
                       <CardContent className="p-4">
-                        <h4 className="font-semibold text-orange-900 mb-1 flex items-center gap-2">
-                          <AlertCircle className="w-4 h-4" /> {state} — Equipment Mismatch
+                        <h4 className="font-semibold text-orange-900 mb-1 flex items-center gap-2 flex-wrap">
+                          <AlertCircle className="w-4 h-4" /> {state}{dupeTag} — Equipment Mismatch
                         </h4>
                         <p className="text-sm text-orange-800 mb-2">
                           Permit {permit!.id} expects {permit!.truck} + {permit!.trailer}. This trip uses {trip.truck} + {trip.trailer}.
@@ -304,11 +335,11 @@ export default function TripDetail() {
                     </Card>
                   );
                   if (type === "rpa") return (
-                    <Card key={state} className="border-blue-200 bg-blue-50 shadow-sm relative overflow-hidden">
+                    <Card key={idx} className={`border-blue-200 bg-blue-50 shadow-sm relative overflow-hidden ${dupe ? "ring-2 ring-amber-400" : ""}`}>
                       <div className="absolute top-0 left-0 w-1 h-full bg-blue-500" />
                       <CardContent className="p-4">
-                        <h4 className="font-semibold text-blue-900 mb-1 flex items-center gap-2">
-                          <Cpu className="w-4 h-4" /> {state} — RPA Automation
+                        <h4 className="font-semibold text-blue-900 mb-1 flex items-center gap-2 flex-wrap">
+                          <Cpu className="w-4 h-4" /> {state}{dupeTag} — RPA Automation
                         </h4>
                         <p className="text-sm text-blue-800 mb-2">
                           {state} portal is covered by RPA. Filing dispatched automatically via {STATE_ADAPTER[state] ?? "RPA Bot"}.
@@ -330,11 +361,11 @@ export default function TripDetail() {
                     </Card>
                   );
                   return (
-                    <Card key={state} className="border-slate-200 bg-slate-50 shadow-sm relative overflow-hidden">
+                    <Card key={idx} className={`border-slate-200 bg-slate-50 shadow-sm relative overflow-hidden ${dupe ? "ring-2 ring-amber-400" : ""}`}>
                       <div className="absolute top-0 left-0 w-1 h-full bg-slate-400" />
                       <CardContent className="p-4">
-                        <h4 className="font-semibold text-slate-700 mb-1 flex items-center gap-2">
-                          <Info className="w-4 h-4" /> {state} — Manual Filing
+                        <h4 className="font-semibold text-slate-700 mb-1 flex items-center gap-2 flex-wrap">
+                          <Info className="w-4 h-4" /> {state}{dupeTag} — Manual Filing
                         </h4>
                         <p className="text-sm text-slate-600 mb-2">No annual permit or RPA automation available for this state. Manual filing required.</p>
                         <Badge variant="outline" className="bg-white text-slate-600 border-slate-300">Contact state portal directly.</Badge>
@@ -365,15 +396,20 @@ export default function TripDetail() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {trip.states.map((state) => {
+                {trip.states.map((state, idx) => {
                   const ss      = trip.stateStatuses.find((s) => s.state === state);
                   const { type, permit } = getCoverage(state);
                   const job     = tripJobs.find((j) => j.state === state);
                   const covered = type === "covered";
+                  const dupe = isDupeState(trip.states, idx);
+                  const occ  = stateOccurrence(trip.states, idx);
                   return (
-                    <TableRow key={state}>
+                    <TableRow key={idx} className={dupe ? "border-l-4 border-l-amber-400" : ""}>
                       <TableCell>
-                        <Badge variant="outline" className="font-bold border-slate-300 bg-slate-50">{state}</Badge>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge variant="outline" className="font-bold border-slate-300 bg-slate-50">{state}</Badge>
+                          {dupe && <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[10px] font-semibold">Pass {occ}</Badge>}
+                        </div>
                       </TableCell>
                       <TableCell className="font-medium text-slate-700">
                         {covered ? "No" : "Yes"}

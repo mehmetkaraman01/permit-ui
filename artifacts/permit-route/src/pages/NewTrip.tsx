@@ -93,6 +93,17 @@ function axlesTotal(rows: AxleRow[]): number {
   }, 0);
 }
 
+// Returns how many times `state` appears at positions 0..idx (1-based occurrence number)
+function stateOccurrence(states: string[], idx: number): number {
+  return states.slice(0, idx + 1).filter((s) => s === states[idx]).length;
+}
+// True if the state at idx appears more than once anywhere in the array
+function isDupeState(states: string[], idx: number): boolean {
+  return states.filter((s) => s === states[idx]).length > 1;
+}
+// Dict key for state at idx
+const sk = (idx: number) => String(idx);
+
 function formatTractor(t: Equipment): string {
   return `${t.id} — ${t.make} — ${t.plate} — VIN ${t.vin ?? "N/A"}`;
 }
@@ -224,9 +235,10 @@ const DEFAULT_PERMIT_OPTIONS = ["Single Trip", "Oversize", "Overweight", "Oversi
 // ─── Route Variant Presets ────────────────────────────────────────────────────
 
 const ROUTE_VARIANTS: Record<string, string[]> = {
-  "Southern Route": ["Ohio", "Indiana", "Illinois", "Missouri", "Oklahoma", "Texas", "New Mexico", "Arizona", "California"],
-  "Central Route":  ["Ohio", "Indiana", "Illinois", "Missouri", "Kansas", "Colorado", "Utah", "Nevada", "California"],
-  "Northern Route": ["Ohio", "Indiana", "Illinois", "Wisconsin", "Minnesota", "South Dakota", "Wyoming", "Montana", "Idaho", "Oregon", "California"],
+  "Southern Route":  ["Ohio", "Indiana", "Illinois", "Missouri", "Oklahoma", "Texas", "New Mexico", "Arizona", "California"],
+  "Central Route":   ["Ohio", "Indiana", "Illinois", "Missouri", "Kansas", "Colorado", "Utah", "Nevada", "California"],
+  "Northern Route":  ["Ohio", "Indiana", "Illinois", "Wisconsin", "Minnesota", "South Dakota", "Wyoming", "Montana", "Idaho", "Oregon", "California"],
+  "TX Re-Entry":     ["Oklahoma", "Texas", "New Mexico", "Texas", "Arizona", "California"],
 };
 
 const STEPS = [
@@ -758,7 +770,7 @@ export default function NewTrip() {
               disabled={
                 currentStep === 7 && (
                   formData.selectedStates.length === 0 ||
-                  !formData.selectedStates.some((s) => formData.permitRequested[s])
+                  !formData.selectedStates.some((_, i) => formData.permitRequested[sk(i)])
                 )
               }
             >
@@ -1834,7 +1846,7 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
   const addRef = useRef<HTMLDivElement>(null);
 
   const availableStates = ALL_STATE_NAMES.filter(
-    (s) => !formData.selectedStates.includes(s) && s.toLowerCase().includes(addQuery.toLowerCase())
+    (s) => s.toLowerCase().includes(addQuery.toLowerCase())
   );
 
   useEffect(() => {
@@ -1845,72 +1857,77 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const removeState = (state: string) => {
-    const newPermitRequested = { ...formData.permitRequested };
-    delete newPermitRequested[state];
+  const removeState = (removeIdx: number) => {
+    const newStates = formData.selectedStates.filter((_, i) => i !== removeIdx);
+    // Rebuild all dicts: skip the removed index and re-number remaining
+    const rekey = <T,>(rec: Record<string, T>): Record<string, T> => {
+      const out: Record<string, T> = {};
+      let newI = 0;
+      formData.selectedStates.forEach((_, i) => {
+        if (i !== removeIdx) { if (rec[sk(i)] !== undefined) out[sk(newI)] = rec[sk(i)]; newI++; }
+      });
+      return out;
+    };
     update({
-      selectedStates: formData.selectedStates.filter((s) => s !== state),
-      permitRequested: newPermitRequested,
+      selectedStates: newStates,
+      permitRequested:   rekey(formData.permitRequested),
+      statePermitDates:  rekey(formData.statePermitDates),
+      statePermitTypes:  rekey(formData.statePermitTypes),
+      stateRouteInputs:  rekey(formData.stateRouteInputs),
     });
   };
 
   const addState = (state: string) => {
-    if (formData.selectedStates.includes(state)) return;
+    const newIdx = formData.selectedStates.length;
     const abbr = STATE_ABBR[state] ?? state;
     update({
       selectedStates: [...formData.selectedStates, state],
-      permitRequested: { ...formData.permitRequested, [state]: true },
-      stateRouteInputs: {
-        ...formData.stateRouteInputs,
-        [state]: formData.stateRouteInputs[state] ?? getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city),
-      },
-      statePermitTypes: {
-        ...formData.statePermitTypes,
-        [state]: formData.statePermitTypes[state] ?? (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0],
-      },
+      permitRequested:  { ...formData.permitRequested,  [sk(newIdx)]: true },
+      stateRouteInputs: { ...formData.stateRouteInputs, [sk(newIdx)]: getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city) },
+      statePermitTypes: { ...formData.statePermitTypes, [sk(newIdx)]: (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0] },
     });
     setAddQuery("");
     setAddOpen(false);
   };
 
   const handleStatesDetected = (states: string[], _summary: string) => {
-    const newRouteInputs = { ...formData.stateRouteInputs };
-    const newPermitRequested = { ...formData.permitRequested };
-    const newPermitTypes = { ...formData.statePermitTypes };
-    states.forEach((s) => {
+    const newRouteInputs: Record<string, string>  = {};
+    const newPermitRequested: Record<string, boolean> = {};
+    const newPermitTypes: Record<string, string>  = {};
+    states.forEach((s, i) => {
       const abbr = STATE_ABBR[s] ?? s;
-      if (!newRouteInputs[s]) newRouteInputs[s] = getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city);
-      if (newPermitRequested[s] === undefined) newPermitRequested[s] = true;
-      if (!newPermitTypes[s]) newPermitTypes[s] = (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0];
+      newRouteInputs[sk(i)]    = getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city);
+      newPermitRequested[sk(i)] = true;
+      newPermitTypes[sk(i)]    = (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0];
     });
     update({ selectedStates: states, stateRouteInputs: newRouteInputs, permitRequested: newPermitRequested, statePermitTypes: newPermitTypes });
   };
 
-  const setPermitDate = (state: string, val: string) =>
-    update({ statePermitDates: { ...formData.statePermitDates, [state]: val } });
+  const setPermitDate = (idx: number, val: string) =>
+    update({ statePermitDates: { ...formData.statePermitDates, [sk(idx)]: val } });
 
-  const setRouteInput = (state: string, val: string) =>
-    update({ stateRouteInputs: { ...formData.stateRouteInputs, [state]: val } });
+  const setRouteInput = (idx: number, val: string) =>
+    update({ stateRouteInputs: { ...formData.stateRouteInputs, [sk(idx)]: val } });
 
-  const setPermitType = (state: string, val: string) =>
-    update({ statePermitTypes: { ...formData.statePermitTypes, [state]: val } });
+  const setPermitType = (idx: number, val: string) =>
+    update({ statePermitTypes: { ...formData.statePermitTypes, [sk(idx)]: val } });
 
-  const togglePermitRequested = (state: string, checked: boolean) =>
-    update({ permitRequested: { ...formData.permitRequested, [state]: checked } });
+  const togglePermitRequested = (idx: number, checked: boolean) =>
+    update({ permitRequested: { ...formData.permitRequested, [sk(idx)]: checked } });
 
-  const anyPermitRequested = formData.selectedStates.some((s) => formData.permitRequested[s]);
+  const anyPermitRequested = formData.selectedStates.some((_, i) => formData.permitRequested[sk(i)]);
 
   const applyRouteVariant = (variantName: string) => {
     const states = ROUTE_VARIANTS[variantName];
     if (!states) return;
-    const newRouteInputs: Record<string, string> = {};
+    const newRouteInputs: Record<string, string>  = {};
     const newPermitRequested: Record<string, boolean> = {};
-    const newPermitTypes: Record<string, string> = {};
-    states.forEach((s) => {
+    const newPermitTypes: Record<string, string>  = {};
+    states.forEach((s, i) => {
       const abbr = STATE_ABBR[s] ?? s;
-      newRouteInputs[s] = formData.stateRouteInputs[s] ?? getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city);
-      newPermitRequested[s] = formData.permitRequested[s] ?? true;
-      newPermitTypes[s] = formData.statePermitTypes[s] ?? (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0];
+      newRouteInputs[sk(i)]    = getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city);
+      newPermitRequested[sk(i)] = true;
+      newPermitTypes[sk(i)]    = (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0];
     });
     update({ selectedStates: states, stateRouteInputs: newRouteInputs, permitRequested: newPermitRequested, statePermitTypes: newPermitTypes });
   };
@@ -1956,19 +1973,25 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
       <div className="space-y-2">
         <h3 className="text-sm font-semibold text-slate-700">Route States (in travel order)</h3>
         <div className="flex flex-wrap gap-2 min-h-[44px] p-2.5 border border-slate-200 rounded-lg bg-slate-50 items-center">
-          {formData.selectedStates.map((state) => (
-            <span
-              key={state}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
-                formData.permitRequested[state] ? "bg-blue-600 text-white" : "bg-slate-300 text-slate-600"
-              }`}
-            >
-              {STATE_ABBR[state] ?? state}
-              <button onClick={() => removeState(state)} className="hover:opacity-70 rounded-full p-0.5 transition-opacity">
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          ))}
+          {formData.selectedStates.map((state, idx) => {
+            const abbr = STATE_ABBR[state] ?? state;
+            const dupe = isDupeState(formData.selectedStates, idx);
+            const occ  = stateOccurrence(formData.selectedStates, idx);
+            return (
+              <span
+                key={idx}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
+                  formData.permitRequested[sk(idx)] ? "bg-blue-600 text-white" : "bg-slate-300 text-slate-600"
+                } ${dupe ? "ring-2 ring-amber-400 ring-offset-1" : ""}`}
+              >
+                {abbr}
+                {dupe && <span className="opacity-80 font-bold">×{occ}</span>}
+                <button onClick={() => removeState(idx)} className="hover:opacity-70 rounded-full p-0.5 transition-opacity">
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            );
+          })}
           <div className="relative" ref={addRef}>
             <button
               onClick={() => { setAddOpen((v) => !v); setAddQuery(""); }}
@@ -1991,15 +2014,24 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
                   {availableStates.length === 0 && (
                     <p className="text-xs text-slate-400 p-3 text-center">No states found</p>
                   )}
-                  {availableStates.map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => addState(s)}
-                      className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center justify-between"
-                    >
-                      {s} <span className="text-xs text-slate-400 font-mono">{STATE_ABBR[s]}</span>
-                    </button>
-                  ))}
+                  {availableStates.map((s) => {
+                    const alreadyOnRoute = formData.selectedStates.includes(s);
+                    return (
+                      <button
+                        key={s}
+                        onClick={() => addState(s)}
+                        className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center justify-between gap-2"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          {s}
+                          {alreadyOnRoute && (
+                            <span className="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded font-medium">+ again</span>
+                          )}
+                        </span>
+                        <span className="text-xs text-slate-400 font-mono shrink-0">{STATE_ABBR[s]}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -2040,15 +2072,23 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
               <TableBody>
                 {formData.selectedStates.map((state, idx) => {
                   const abbr = STATE_ABBR[state] ?? state;
-                  const requested = !!formData.permitRequested[state];
+                  const requested = !!formData.permitRequested[sk(idx)];
                   const rpaSupported = RPA_STATES.has(abbr);
+                  const dupe = isDupeState(formData.selectedStates, idx);
+                  const occ  = stateOccurrence(formData.selectedStates, idx);
                   return (
-                    <TableRow key={state} className={!requested ? "bg-slate-50/60 opacity-70" : ""}>
+                    <TableRow
+                      key={idx}
+                      className={[
+                        !requested ? "bg-slate-50/60 opacity-70" : "",
+                        dupe ? "border-l-4 border-l-amber-400" : "",
+                      ].join(" ")}
+                    >
                       <TableCell>
                         <label className="flex items-center gap-2 cursor-pointer select-none">
                           <Checkbox
                             checked={requested}
-                            onCheckedChange={(v) => togglePermitRequested(state, !!v)}
+                            onCheckedChange={(v) => togglePermitRequested(idx, !!v)}
                           />
                           <span className={`text-xs font-medium ${requested ? "text-emerald-700" : "text-slate-400"}`}>
                             {requested ? "Yes" : "No"}
@@ -2057,8 +2097,13 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
                       </TableCell>
                       <TableCell className="text-center text-slate-500 font-medium text-sm">{idx + 1}</TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <Badge className="bg-blue-600 text-white shrink-0">{abbr}</Badge>
+                          {dupe && (
+                            <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[10px] font-semibold shrink-0">
+                              Pass {occ}
+                            </Badge>
+                          )}
                           <span className="text-xs text-slate-500 hidden sm:block">{state}</span>
                         </div>
                       </TableCell>
@@ -2066,15 +2111,15 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
                         <Input
                           type="date"
                           className="h-8 text-sm w-36"
-                          value={formData.statePermitDates[state] ?? ""}
-                          onChange={(e) => setPermitDate(state, e.target.value)}
+                          value={formData.statePermitDates[sk(idx)] ?? ""}
+                          onChange={(e) => setPermitDate(idx, e.target.value)}
                           disabled={!requested}
                         />
                       </TableCell>
                       <TableCell className="min-w-[160px]">
                         <select
-                          value={formData.statePermitTypes[state] ?? ""}
-                          onChange={(e) => setPermitType(state, e.target.value)}
+                          value={formData.statePermitTypes[sk(idx)] ?? ""}
+                          onChange={(e) => setPermitType(idx, e.target.value)}
                           disabled={!requested}
                           className="h-8 w-full text-xs px-2 rounded-md border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 disabled:bg-slate-50"
                         >
@@ -2086,8 +2131,8 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
                       <TableCell className="max-w-[240px]">
                         <Input
                           className="h-8 text-sm"
-                          value={formData.stateRouteInputs[state] ?? ""}
-                          onChange={(e) => setRouteInput(state, e.target.value)}
+                          value={formData.stateRouteInputs[sk(idx)] ?? ""}
+                          onChange={(e) => setRouteInput(idx, e.target.value)}
                           placeholder="Enter requested route…"
                           disabled={!requested}
                         />
@@ -2169,13 +2214,27 @@ function Step8({ formData }: { formData: FormData }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {requestedStates.map((state) => {
+                {requestedStates.map((state, idx) => {
                   const abbr = STATE_ABBR[state] ?? state;
                   const info = getCoverageInfo(state);
+                  const dupe = isDupeState(requestedStates, idx);
+                  const occ  = stateOccurrence(requestedStates, idx);
+                  const stateCell = (
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Badge variant="outline" className="font-bold">{abbr}</Badge>
+                        {dupe && (
+                          <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[10px] font-semibold">
+                            Pass {occ}
+                          </Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                  );
                   if (!info) {
                     return (
-                      <TableRow key={state}>
-                        <TableCell><Badge variant="outline" className="font-bold">{abbr}</Badge></TableCell>
+                      <TableRow key={idx} className={dupe ? "border-l-4 border-l-amber-400" : ""}>
+                        {stateCell}
                         <TableCell className="text-slate-400 text-sm italic">No annual permit on file</TableCell>
                         <TableCell className="text-slate-400 text-sm">—</TableCell>
                         <TableCell className="text-slate-400 text-sm">—</TableCell>
@@ -2185,8 +2244,8 @@ function Step8({ formData }: { formData: FormData }) {
                     );
                   }
                   return (
-                    <TableRow key={state} className={info.color === "orange" ? "bg-orange-50/30" : ""}>
-                      <TableCell><Badge variant="outline" className="font-bold">{abbr}</Badge></TableCell>
+                    <TableRow key={idx} className={[info.color === "orange" ? "bg-orange-50/30" : "", dupe ? "border-l-4 border-l-amber-400" : ""].join(" ")}>
+                      {stateCell}
                       <TableCell className="font-medium text-slate-900">{info.permit}</TableCell>
                       <TableCell>
                         <span className="text-emerald-600 font-medium flex items-center gap-1">
@@ -2385,18 +2444,21 @@ function Step9({ formData }: { formData: FormData }) {
             ) : (
               formData.selectedStates.map((state, idx) => {
                 const abbr = STATE_ABBR[state] ?? state;
-                const requested = !!formData.permitRequested[state];
+                const requested = !!formData.permitRequested[sk(idx)];
                 const rpaSupported = RPA_STATES.has(abbr);
+                const dupe = isDupeState(formData.selectedStates, idx);
+                const occ  = stateOccurrence(formData.selectedStates, idx);
                 return (
-                  <div key={state} className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-1.5 shrink-0">
+                  <div key={idx} className={`flex items-start justify-between gap-2 ${dupe ? "pl-1.5 border-l-2 border-amber-400" : ""}`}>
+                    <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
                       <span className="text-slate-400 text-xs w-4">{idx + 1}.</span>
                       <Badge className="bg-blue-600 text-white text-xs">{abbr}</Badge>
+                      {dupe && <span className="text-[10px] text-amber-700 font-semibold bg-amber-50 px-1 rounded">Pass {occ}</span>}
                     </div>
                     <div className="text-right">
                       {requested ? (
                         <>
-                          <p className="text-xs font-medium text-slate-700">{formData.statePermitTypes[state] ?? "Single Trip"}</p>
+                          <p className="text-xs font-medium text-slate-700">{formData.statePermitTypes[sk(idx)] ?? "Single Trip"}</p>
                           <p className="text-[10px] text-slate-400">{rpaSupported ? "RPA Supported" : "Manual Filing"}</p>
                         </>
                       ) : (
@@ -2429,14 +2491,20 @@ function Step9({ formData }: { formData: FormData }) {
           <p className="text-slate-400 text-sm italic">No route states — go back to Step 7.</p>
         ) : (
           <div className="space-y-2">
-            {formData.selectedStates.map((state) => {
+            {formData.selectedStates.map((state, idx) => {
               const abbr = STATE_ABBR[state] ?? state;
-              const requested = !!formData.permitRequested[state];
+              const requested = !!formData.permitRequested[sk(idx)];
+              const dupe = isDupeState(formData.selectedStates, idx);
+              const occ  = stateOccurrence(formData.selectedStates, idx);
+              const dupeTag = dupe ? (
+                <span className="text-[10px] text-amber-700 font-semibold bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded">Pass {occ}</span>
+              ) : null;
               if (!requested) {
                 return (
-                  <div key={state} className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg opacity-60">
-                    <div className="flex items-center gap-3">
+                  <div key={idx} className={`flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg opacity-60 ${dupe ? "border-l-4 border-l-amber-400" : ""}`}>
+                    <div className="flex items-center gap-2">
                       <Badge variant="outline" className="font-bold text-slate-400">{abbr}</Badge>
+                      {dupeTag}
                       <span className="text-sm text-slate-400">{state}</span>
                     </div>
                     <StatusBadge status="No Permit Requested" color="gray" />
@@ -2445,9 +2513,10 @@ function Step9({ formData }: { formData: FormData }) {
               }
               if (abbr === "TX") {
                 return (
-                  <div key={state} className="flex items-center justify-between p-3 bg-purple-50 border border-purple-200 rounded-lg">
-                    <div className="flex items-center gap-3">
+                  <div key={idx} className={`flex items-center justify-between p-3 bg-purple-50 border border-purple-200 rounded-lg ${dupe ? "border-l-4 border-l-amber-400" : ""}`}>
+                    <div className="flex items-center gap-2">
                       <Badge variant="outline" className="font-bold">TX</Badge>
+                      {dupeTag}
                       <span className="font-medium text-slate-700">Texas Permit</span>
                     </div>
                     <StatusBadge status="Covered by Annual Permit — No RPA job" color="purple" />
@@ -2456,9 +2525,10 @@ function Step9({ formData }: { formData: FormData }) {
               }
               if (abbr === "CA") {
                 return (
-                  <div key={state} className="flex items-center justify-between p-3 bg-orange-50 border border-orange-200 rounded-lg">
-                    <div className="flex items-center gap-3">
+                  <div key={idx} className={`flex items-center justify-between p-3 bg-orange-50 border border-orange-200 rounded-lg ${dupe ? "border-l-4 border-l-amber-400" : ""}`}>
+                    <div className="flex items-center gap-2">
                       <Badge variant="outline" className="font-bold">CA</Badge>
+                      {dupeTag}
                       <span className="font-medium text-slate-700">California Permit</span>
                     </div>
                     <StatusBadge status="Trailer Mismatch — Create RPA job" color="orange" />
@@ -2467,9 +2537,10 @@ function Step9({ formData }: { formData: FormData }) {
               }
               if (RPA_STATES.has(abbr)) {
                 return (
-                  <div key={state} className="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
-                    <div className="flex items-center gap-3">
+                  <div key={idx} className={`flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-lg ${dupe ? "border-l-4 border-l-amber-400" : ""}`}>
+                    <div className="flex items-center gap-2">
                       <Badge variant="outline" className="font-bold">{abbr}</Badge>
+                      {dupeTag}
                       <span className="font-medium text-slate-700">{state} Permit</span>
                     </div>
                     <StatusBadge status="RPA Job Created" color="green" />
@@ -2477,9 +2548,10 @@ function Step9({ formData }: { formData: FormData }) {
                 );
               }
               return (
-                <div key={state} className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                  <div className="flex items-center gap-3">
+                <div key={idx} className={`flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg ${dupe ? "border-l-4 border-l-amber-400" : ""}`}>
+                  <div className="flex items-center gap-2">
                     <Badge variant="outline" className="font-bold">{abbr}</Badge>
+                    {dupeTag}
                     <span className="font-medium text-slate-700">{state} Permit</span>
                   </div>
                   <StatusBadge status="Manual Filing Required" color="gray" />
