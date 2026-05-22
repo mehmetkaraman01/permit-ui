@@ -912,6 +912,13 @@ async function fetchNewPlaceDetails(suggestion: GPlaceSuggestion): Promise<Addre
   }
 }
 
+function parseSecondaryText(secondary: string): { city: string; state: string; zip: string } {
+  const cleaned = secondary.replace(/,?\s*(USA|United States)\s*$/i, "").trim();
+  const m = cleaned.match(/^(.+),\s*([A-Z]{2})\s*(\d{5}(?:-\d{4})?)?/);
+  if (m) return { city: m[1].trim(), state: m[2], zip: m[3] ?? "" };
+  return { city: "", state: "", zip: "" };
+}
+
 function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Start typing address (3+ chars)…", isLoaded = false }: {
   value: string;
   onChange: (v: string) => void;
@@ -963,10 +970,24 @@ function AddressField({ value, onChange, onSuggestionSelect, placeholder = "Star
   async function handleSelectNewSuggestion(suggestion: GPlaceSuggestion) {
     setNewSuggestions([]);
     setOpen(false);
+    const mainText = suggestion.placePrediction?.mainText?.text ?? suggestion.placePrediction?.text?.text ?? "";
+    const secondaryText = suggestion.placePrediction?.secondaryText?.text ?? "";
     const result = await fetchNewPlaceDetails(suggestion);
     if (result) {
-      onSuggestionSelect(result);
-      onChange(result.address);
+      const parsed = (!result.city || !result.state) ? parseSecondaryText(secondaryText) : null;
+      const final: AddressValue = {
+        ...result,
+        city: result.city || parsed?.city || "",
+        state: result.state || parsed?.state || "",
+        zip: result.zip || parsed?.zip || "",
+        address: result.address || mainText,
+      };
+      onSuggestionSelect(final);
+      onChange(final.address);
+    } else {
+      const parsed = parseSecondaryText(secondaryText);
+      onSuggestionSelect({ address: mainText, city: parsed.city, state: parsed.state, zip: parsed.zip });
+      onChange(mainText);
     }
   }
 
