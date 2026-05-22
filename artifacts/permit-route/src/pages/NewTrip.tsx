@@ -1714,15 +1714,14 @@ function RouteMap({ pickup, delivery, stops = [], onStatesDetected, isLoaded }: 
       // Ignore if a newer extraction was started while we were awaiting
       if (myVersion !== extractionVersion.current) return;
       allEntries.sort((a, b) => a.ptIdx - b.ptIdx);
-      // Deduplicate: keep first occurrence of each state name (preserves travel order)
-      const seen = new Set<string>();
-      const states = allEntries
-        .filter(({ name }) => {
-          if (seen.has(name)) return false;
-          seen.add(name);
-          return true;
-        })
-        .map(({ name }) => name);
+      // Run-length encode: only collapse *consecutive* identical states.
+      // If the route exits a state and later re-enters it, both occurrences are kept.
+      const states: string[] = [];
+      for (const { name } of allEntries) {
+        if (states.length === 0 || states[states.length - 1] !== name) {
+          states.push(name);
+        }
+      }
       onStatesDetected(states, route.summary);
     } finally {
       if (myVersion === extractionVersion.current) setDetecting(false);
@@ -1890,15 +1889,43 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
     setAddOpen(false);
   };
 
-  const handleStatesDetected = (states: string[], _summary: string) => {
+  const handleStatesDetected = (mapStates: string[], _summary: string) => {
+    // Start with map-detected states (already run-length encoded in RouteMap)
+    const states = [...mapStates];
+
+    // Post-process: if the user has consecutive stops in the same state (e.g. FL → FL),
+    // inject an extra occurrence for each additional same-state stop, because the map
+    // won't detect a re-entry when the route stays within the state.
+    const abbrToFull = (abbr: string) =>
+      Object.entries(STATE_ABBR).find(([, v]) => v === abbr)?.[0];
+
+    const stopSeq = [
+      formData.pickup.state,
+      ...formData.stops.map((s) => s.state),
+      formData.delivery.state,
+    ].filter(Boolean) as string[];
+
+    for (let i = 0; i + 1 < stopSeq.length; i++) {
+      const abbr = stopSeq[i];
+      if (!abbr || abbr !== stopSeq[i + 1]) continue;         // only act on same-state pairs
+      const fullName = abbrToFull(abbr);
+      if (!fullName) continue;
+      // Find the last occurrence of this state and inject one more right after it,
+      // unless the next position already has the same state (idempotent).
+      const lastIdx = states.lastIndexOf(fullName);
+      if (lastIdx >= 0 && states[lastIdx + 1] !== fullName) {
+        states.splice(lastIdx + 1, 0, fullName);
+      }
+    }
+
     const newRouteInputs: Record<string, string>  = {};
     const newPermitRequested: Record<string, boolean> = {};
     const newPermitTypes: Record<string, string>  = {};
     states.forEach((s, i) => {
       const abbr = STATE_ABBR[s] ?? s;
-      newRouteInputs[sk(i)]    = getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city);
+      newRouteInputs[sk(i)]     = getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city);
       newPermitRequested[sk(i)] = true;
-      newPermitTypes[sk(i)]    = (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0];
+      newPermitTypes[sk(i)]     = (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0];
     });
     update({ selectedStates: states, stateRouteInputs: newRouteInputs, permitRequested: newPermitRequested, statePermitTypes: newPermitTypes });
   };
