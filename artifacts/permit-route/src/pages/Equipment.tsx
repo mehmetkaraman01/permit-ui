@@ -647,8 +647,23 @@ export default function Equipment() {
   const allTractors = useStore((state) => state.tractors);
   const allTrailers = useStore((state) => state.trailers);
   const selectedCompanyId = useStore((state) => state.selectedCompanyId);
+  const companies = useStore((state) => state.companies);
   const tractors = allTractors.filter((t) => t.companyId === selectedCompanyId);
   const trailers = allTrailers.filter((t) => t.companyId === selectedCompanyId);
+
+  function CompanyCell({ companyId }: { companyId: string }) {
+    const co = companies.find((c) => c.id === companyId);
+    if (!co) return <span className="text-slate-400 text-xs">—</span>;
+    return (
+      <div className="flex items-center gap-1.5">
+        <span className="w-5 h-5 rounded bg-primary/15 border border-primary/30 flex items-center justify-center text-primary text-[9px] font-bold shrink-0">
+          {co.initials}
+        </span>
+        <span className="text-xs font-medium text-slate-600 leading-tight hidden xl:block">{co.name}</span>
+        <span className="text-xs font-medium text-slate-600 xl:hidden">{co.initials}</span>
+      </div>
+    );
+  }
 
   const [showAddTractor, setShowAddTractor] = useState(false);
   const [showAddTrailer, setShowAddTrailer] = useState(false);
@@ -693,6 +708,7 @@ export default function Equipment() {
                 <TableHeader className="bg-slate-50/80">
                   <TableRow>
                     <TableHead className="font-semibold text-slate-900">Unit ID</TableHead>
+                    <TableHead className="font-semibold text-slate-900">Company</TableHead>
                     <TableHead className="font-semibold text-slate-900">Make & Model</TableHead>
                     <TableHead className="font-semibold text-slate-900 hidden sm:table-cell">License Plate</TableHead>
                     <TableHead className="font-semibold text-slate-900 hidden md:table-cell">VIN</TableHead>
@@ -706,6 +722,7 @@ export default function Equipment() {
                   {tractors.map((tractor) => (
                     <TableRow key={tractor.id} className="hover:bg-slate-50/50">
                       <TableCell className="font-semibold text-slate-900">{tractor.id}</TableCell>
+                      <TableCell><CompanyCell companyId={tractor.companyId} /></TableCell>
                       <TableCell className="font-medium text-slate-700">{tractor.make}</TableCell>
                       <TableCell className="text-slate-600 hidden sm:table-cell">{tractor.plate}</TableCell>
                       <TableCell className="text-slate-500 font-mono text-xs hidden md:table-cell">{tractor.vin ?? "—"}</TableCell>
@@ -766,6 +783,7 @@ export default function Equipment() {
                 <TableHeader className="bg-slate-50/80">
                   <TableRow>
                     <TableHead className="font-semibold text-slate-900">Unit ID</TableHead>
+                    <TableHead className="font-semibold text-slate-900">Company</TableHead>
                     <TableHead className="font-semibold text-slate-900">Type</TableHead>
                     <TableHead className="font-semibold text-slate-900">Make & Model</TableHead>
                     <TableHead className="font-semibold text-slate-900 hidden sm:table-cell">Length</TableHead>
@@ -779,6 +797,7 @@ export default function Equipment() {
                   {trailers.map((trailer) => (
                     <TableRow key={trailer.id} className="hover:bg-slate-50/50">
                       <TableCell className="font-semibold text-slate-900">{trailer.id}</TableCell>
+                      <TableCell><CompanyCell companyId={trailer.companyId} /></TableCell>
                       <TableCell>
                         {trailer.type && (
                           <Badge variant="outline" className="text-xs font-normal">{trailer.type}</Badge>
