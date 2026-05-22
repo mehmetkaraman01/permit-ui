@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useLocation } from "wouter";
 import { useStore } from "@/data/fakeData";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -6,13 +7,19 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Cpu, RefreshCw, Play, XCircle, Search } from "lucide-react";
+import { PaginationBar } from "@/components/ui/pagination";
+
 import { Input } from "@/components/ui/input";
+
+const PAGE_SIZE = 20;
 
 export default function RpaJobs() {
   const [, setLocation] = useLocation();
   const allJobs = useStore((state) => state.rpaJobs);
   const selectedCompanyId = useStore((state) => state.selectedCompanyId);
   const jobs = allJobs.filter(j => j.companyId === selectedCompanyId);
+  const [page, setPage] = useState(1);
+  const pagedJobs = jobs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const runningCount = jobs.filter(j => j.status === "Running").length;
   const reviewCount  = jobs.filter(j => j.status === "Waiting Admin Review").length;
@@ -88,7 +95,7 @@ export default function RpaJobs() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {jobs.map((job) => (
+              {pagedJobs.map((job) => (
                 <TableRow key={job.id} className="hover:bg-slate-50/50">
                   <TableCell className="font-semibold text-slate-900">{job.id}</TableCell>
                   <TableCell>
@@ -122,6 +129,7 @@ export default function RpaJobs() {
             </TableBody>
           </Table>
         </div>
+        <PaginationBar page={page} pageSize={PAGE_SIZE} total={jobs.length} onPageChange={setPage} />
       </Card>
     </div>
   );

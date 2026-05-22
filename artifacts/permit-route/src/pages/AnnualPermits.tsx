@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useStore } from "@/data/fakeData";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -5,11 +6,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Upload, AlertCircle } from "lucide-react";
+import { PaginationBar } from "@/components/ui/pagination";
+
+const PAGE_SIZE = 20;
 
 export default function AnnualPermits() {
   const allPermits = useStore((state) => state.annualPermits);
   const selectedCompanyId = useStore((state) => state.selectedCompanyId);
   const permits = allPermits.filter(p => p.companyId === selectedCompanyId);
+  const [page, setPage] = useState(1);
+  const pagedPermits = permits.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -58,7 +64,7 @@ export default function AnnualPermits() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {permits.map((permit) => (
+              {pagedPermits.map((permit) => (
                 <TableRow key={permit.id} className="hover:bg-slate-50/50">
                   <TableCell className="font-semibold text-slate-900">{permit.id}</TableCell>
                   <TableCell className="text-sm">{permit.company}</TableCell>
@@ -93,6 +99,7 @@ export default function AnnualPermits() {
             </TableBody>
           </Table>
         </div>
+        <PaginationBar page={page} pageSize={PAGE_SIZE} total={permits.length} onPageChange={setPage} />
       </Card>
     </div>
   );

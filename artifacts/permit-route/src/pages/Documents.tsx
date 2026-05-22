@@ -1,13 +1,20 @@
+import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { FileText, Image as ImageIcon, Download, FileArchive, Search } from "lucide-react";
+import { PaginationBar } from "@/components/ui/pagination";
+
 import { Input } from "@/components/ui/input";
 import { useStore } from "@/data/fakeData";
+
+const PAGE_SIZE = 20;
 
 export default function Documents() {
   const allDocuments = useStore((state) => state.documents);
   const selectedCompanyId = useStore((state) => state.selectedCompanyId);
   const documents = allDocuments.filter(d => d.companyId === selectedCompanyId);
+  const [page, setPage] = useState(1);
+  const pagedDocs = documents.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const getIcon = (type: string) => {
     switch(type) {
@@ -32,7 +39,7 @@ export default function Documents() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-        {documents.map((doc) => (
+        {pagedDocs.map((doc) => (
           <Card key={doc.id} className="hover:border-primary/50 transition-colors group cursor-pointer shadow-sm">
             <CardContent className="p-4 flex flex-col items-center text-center h-full">
               <div className="w-full flex justify-end mb-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -54,6 +61,7 @@ export default function Documents() {
           </Card>
         ))}
       </div>
+      <PaginationBar page={page} pageSize={PAGE_SIZE} total={documents.length} onPageChange={setPage} />
     </div>
   );
 }

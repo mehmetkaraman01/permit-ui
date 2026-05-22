@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useStore, dashboardStats } from "@/data/fakeData";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -9,7 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Search, ChevronDown, ChevronRight, FileText, CheckCircle2, AlertCircle, Clock, AlertTriangle, FileWarning } from "lucide-react";
+import { PaginationBar } from "@/components/ui/pagination";
+
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+
+const PAGE_SIZE = 20;
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
@@ -18,6 +22,7 @@ export default function Dashboard() {
   const selectedCompanyId = useStore((state) => state.selectedCompanyId);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
 
   const companyTrips = trips.filter(t => t.companyId === selectedCompanyId);
   const stats = dashboardStats[selectedCompanyId] ?? { totalTrips: 0, filingInProgress: 0, waitingAdminReview: 0, approvedCovered: 0 };
@@ -33,6 +38,9 @@ export default function Dashboard() {
     const matchesStatus = statusFilter === "all" || trip.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
+
+  useEffect(() => { setPage(1); }, [searchTerm, statusFilter]);
+  const pagedTrips = filteredTrips.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -152,7 +160,7 @@ export default function Dashboard() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredTrips.map((trip) => (
+              {pagedTrips.map((trip) => (
                 <TripRow key={trip.id} trip={trip} />
               ))}
               {filteredTrips.length === 0 && (
@@ -165,6 +173,7 @@ export default function Dashboard() {
             </TableBody>
           </Table>
         </div>
+        <PaginationBar page={page} pageSize={PAGE_SIZE} total={filteredTrips.length} onPageChange={setPage} />
       </Card>
     </div>
   );

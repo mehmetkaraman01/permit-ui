@@ -10,6 +10,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, X, Layers, Pencil } from "lucide-react";
+import { PaginationBar } from "@/components/ui/pagination";
+
+const PAGE_SIZE = 20;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -665,6 +668,10 @@ export default function Equipment() {
     );
   }
 
+  const [tractorPage, setTractorPage] = useState(1);
+  const [trailerPage, setTrailerPage] = useState(1);
+  const pagedTractors = tractors.slice((tractorPage - 1) * PAGE_SIZE, tractorPage * PAGE_SIZE);
+  const pagedTrailers = trailers.slice((trailerPage - 1) * PAGE_SIZE, trailerPage * PAGE_SIZE);
   const [showAddTractor, setShowAddTractor] = useState(false);
   const [showAddTrailer, setShowAddTrailer] = useState(false);
   const [detailEquip, setDetailEquip] = useState<EquipmentItem | null>(null);
@@ -719,7 +726,7 @@ export default function Equipment() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {tractors.map((tractor) => (
+                  {pagedTractors.map((tractor) => (
                     <TableRow key={tractor.id} className="hover:bg-slate-50/50">
                       <TableCell className="font-semibold text-slate-900">{tractor.id}</TableCell>
                       <TableCell><CompanyCell companyId={tractor.companyId} /></TableCell>
@@ -762,6 +769,7 @@ export default function Equipment() {
                 </TableBody>
               </Table>
             </div>
+            <PaginationBar page={tractorPage} pageSize={PAGE_SIZE} total={tractors.length} onPageChange={setTractorPage} />
           </Card>
         </TabsContent>
 
@@ -794,7 +802,7 @@ export default function Equipment() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {trailers.map((trailer) => (
+                  {pagedTrailers.map((trailer) => (
                     <TableRow key={trailer.id} className="hover:bg-slate-50/50">
                       <TableCell className="font-semibold text-slate-900">{trailer.id}</TableCell>
                       <TableCell><CompanyCell companyId={trailer.companyId} /></TableCell>
@@ -841,6 +849,7 @@ export default function Equipment() {
                 </TableBody>
               </Table>
             </div>
+            <PaginationBar page={trailerPage} pageSize={PAGE_SIZE} total={trailers.length} onPageChange={setTrailerPage} />
           </Card>
         </TabsContent>
       </Tabs>

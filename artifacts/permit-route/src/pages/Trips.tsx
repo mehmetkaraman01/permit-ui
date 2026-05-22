@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useStore } from "@/data/fakeData";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -9,6 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Search, Plus, ChevronDown, ChevronRight, Download, Filter, FileText, Cpu } from "lucide-react";
+import { PaginationBar } from "@/components/ui/pagination";
+
+const PAGE_SIZE = 20;
 
 export default function Trips() {
   const [, setLocation] = useLocation();
@@ -18,6 +21,7 @@ export default function Trips() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [stateFilter, setStateFilter] = useState("all");
+  const [page, setPage] = useState(1);
 
   const filteredTrips = trips.filter(trip => {
     if (trip.companyId !== selectedCompanyId) return false;
@@ -29,6 +33,9 @@ export default function Trips() {
     const matchesState = stateFilter === "all" || trip.states.includes(stateFilter);
     return matchesSearch && matchesStatus && matchesState;
   });
+
+  useEffect(() => { setPage(1); }, [searchTerm, statusFilter, stateFilter]);
+  const pagedTrips = filteredTrips.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -94,7 +101,7 @@ export default function Trips() {
               </Button>
             </div>
             <div className="flex items-center text-sm text-slate-500">
-              Showing {filteredTrips.length} of {trips.length} trips
+              {filteredTrips.length} of {trips.length} trips
             </div>
           </div>
         </CardHeader>
@@ -113,7 +120,7 @@ export default function Trips() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredTrips.map((trip) => (
+              {pagedTrips.map((trip) => (
                 <TripRow key={trip.id} trip={trip} />
               ))}
               {filteredTrips.length === 0 && (
@@ -130,6 +137,7 @@ export default function Trips() {
             </TableBody>
           </Table>
         </div>
+        <PaginationBar page={page} pageSize={PAGE_SIZE} total={filteredTrips.length} onPageChange={setPage} />
       </Card>
     </div>
   );

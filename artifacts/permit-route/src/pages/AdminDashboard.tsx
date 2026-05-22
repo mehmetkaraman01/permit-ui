@@ -1,9 +1,13 @@
+import { useState } from "react";
 import { useLocation } from "wouter";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, ShieldAlert, Cpu, FileWarning, CheckCircle2 } from "lucide-react";
+import { PaginationBar } from "@/components/ui/pagination";
+
+const PAGE_SIZE = 20;
 
 export default function AdminDashboard() {
   const [, setLocation] = useLocation();
@@ -20,6 +24,8 @@ export default function AdminDashboard() {
     { tripId: "TRIP-1020", state: "TX", issue: "Admin override requested", permit: "TX-ANN-88421" },
     { tripId: "TRIP-1021", state: "CA", issue: "No annual permit found", permit: "—" },
   ];
+  const [page, setPage] = useState(1);
+  const pagedReviews = reviews.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -101,7 +107,7 @@ export default function AdminDashboard() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {reviews.map((rev, idx) => (
+              {pagedReviews.map((rev, idx) => (
                 <TableRow key={idx} className="hover:bg-slate-50/50">
                   <TableCell className="font-semibold text-slate-900">{rev.tripId}</TableCell>
                   <TableCell><Badge variant="outline" className="font-bold bg-white">{rev.state}</Badge></TableCell>
@@ -124,6 +130,7 @@ export default function AdminDashboard() {
             </TableBody>
           </Table>
         </div>
+        <PaginationBar page={page} pageSize={PAGE_SIZE} total={reviews.length} onPageChange={setPage} />
       </Card>
     </div>
   );
