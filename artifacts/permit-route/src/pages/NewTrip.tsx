@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
-import { useLoadScript, GoogleMap, Polyline, Marker } from "@react-google-maps/api";
+import { useLoadScript, GoogleMap, Polyline, Marker, DirectionsRenderer } from "@react-google-maps/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -76,6 +76,7 @@ interface FormData {
   stateRouteInputs: Record<string, string>;
   permitRequested: Record<string, boolean>;
   statePermitTypes: Record<string, string>;
+  isCustomRoute: boolean;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -662,6 +663,7 @@ export default function NewTrip() {
     stateRouteInputs: {},
     permitRequested: {},
     statePermitTypes: {},
+    isCustomRoute: false,
   });
 
   const update = (patch: Partial<FormData>) => setFormData((prev) => ({ ...prev, ...patch }));
@@ -1625,14 +1627,18 @@ function RouteMap({ pickup, delivery, stops = [], onStatesDetected, isLoaded }: 
   pickup: { address: string; city: string; state: string; latitude?: number; longitude?: number };
   delivery: { address: string; city: string; state: string; latitude?: number; longitude?: number };
   stops: Array<{ id: string; address: string; city: string; state: string; latitude?: number; longitude?: number }>;
-  onStatesDetected: (states: string[], summary: string) => void;
+  onStatesDetected: (states: string[], summary: string, isCustom?: boolean) => void;
   isLoaded: boolean;
 }) {
   const [result, setResult] = useState<google.maps.DirectionsResult | null>(null);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [detecting, setDetecting] = useState(false);
   const [routeError, setRouteError] = useState(false);
+  const [isCustom, setIsCustom] = useState(false);
+  const [dirRendererKey, setDirRendererKey] = useState(0);
   const extractionVersion = useRef(0);
+  const rendererRef = useRef<google.maps.DirectionsRenderer | null>(null);
+  const suppressDirChangeRef = useRef(false);
 
   const stopsKey = stops.map((s) => `${s.latitude ?? s.city}|${s.longitude ?? s.state}`).join(",");
 
@@ -1666,7 +1672,9 @@ function RouteMap({ pickup, delivery, stops = [], onStatesDetected, isLoaded }: 
       if (status === "OK" && res) {
         setResult(res);
         setSelectedIdx(0);
-        extractStates(res, 0);
+        setIsCustom(false);
+        setDirRendererKey((k) => k + 1);
+        extractStates(res, 0, false);
       } else {
         setRouteError(true);
       }
@@ -1674,7 +1682,7 @@ function RouteMap({ pickup, delivery, stops = [], onStatesDetected, isLoaded }: 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, pickup.city, pickup.state, pickup.latitude, pickup.longitude, delivery.city, delivery.state, delivery.latitude, delivery.longitude, stopsKey]);
 
-  async function extractStates(res: google.maps.DirectionsResult, idx: number) {
+  async function extractStates(res: google.maps.DirectionsResult, idx: number, customDrag = false) {
     const route = res.routes[idx];
     if (!route) return;
     const myVersion = ++extractionVersion.current;
@@ -1722,15 +1730,19 @@ function RouteMap({ pickup, delivery, stops = [], onStatesDetected, isLoaded }: 
           states.push(name);
         }
       }
-      onStatesDetected(states, route.summary);
+      onStatesDetected(states, route.summary, customDrag);
     } finally {
       if (myVersion === extractionVersion.current) setDetecting(false);
     }
   }
 
   function selectRoute(idx: number) {
+    suppressDirChangeRef.current = true;
     setSelectedIdx(idx);
-    if (result) extractStates(result, idx);
+    setIsCustom(false);
+    setDirRendererKey((k) => k + 1);
+    setTimeout(() => { suppressDirChangeRef.current = false; }, 300);
+    if (result) extractStates(result, idx, false);
   }
 
   if (!isLoaded) {
@@ -1764,20 +1776,54 @@ function RouteMap({ pickup, delivery, stops = [], onStatesDetected, isLoaded }: 
         center={{ lat: 39, lng: -98 }}
         options={{ zoomControl: true, streetViewControl: false, mapTypeControl: false, fullscreenControl: false }}
       >
-        {result?.routes.map((route, i) => (
+        {/* Non-selected alternative route polylines */}
+        {result?.routes.map((route, i) => i !== selectedIdx && (
           <Polyline
             key={i}
             path={route.overview_path}
             options={{
-              strokeColor: i === selectedIdx ? (ROUTE_PALETTE[i] ?? "#2563eb") : "#94a3b8",
-              strokeWeight: i === selectedIdx ? 6 : 3,
-              strokeOpacity: i === selectedIdx ? 0.9 : 0.4,
-              zIndex: i === selectedIdx ? 10 : i,
+              strokeColor: "#94a3b8",
+              strokeWeight: 3,
+              strokeOpacity: 0.4,
+              zIndex: i,
               clickable: true,
             }}
             onClick={() => selectRoute(i)}
           />
         ))}
+
+        {/* Selected route — DirectionsRenderer with draggable enabled */}
+        {result && (
+          <DirectionsRenderer
+            key={`dr-${selectedIdx}-${dirRendererKey}`}
+            directions={result}
+            options={{
+              draggable: true,
+              routeIndex: selectedIdx,
+              suppressMarkers: true,
+              polylineOptions: {
+                strokeColor: ROUTE_PALETTE[selectedIdx] ?? "#2563eb",
+                strokeWeight: 6,
+                strokeOpacity: 0.9,
+                zIndex: 10,
+              },
+            }}
+            onLoad={(renderer) => {
+              rendererRef.current = renderer;
+              renderer.addListener("directions_changed", () => {
+                if (suppressDirChangeRef.current) return;
+                const updatedDirs = renderer.getDirections();
+                if (updatedDirs) {
+                  setIsCustom(true);
+                  extractStates(updatedDirs, 0, true);
+                }
+              });
+            }}
+            onUnmount={() => { rendererRef.current = null; }}
+          />
+        )}
+
+        {/* Custom pin markers */}
         {pinPositions.map((pos, i) => (
           <Marker
             key={`pin-${i}`}
@@ -1791,6 +1837,24 @@ function RouteMap({ pickup, delivery, stops = [], onStatesDetected, isLoaded }: 
           />
         ))}
       </GoogleMap>
+
+      {/* Drag tip */}
+      {result && !isCustom && (
+        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+          <div className="bg-slate-900/80 text-white text-[11px] px-3 py-1.5 rounded-full shadow backdrop-blur-sm whitespace-nowrap">
+            Drag the blue route line to adjust the road path — pickup, delivery & stops stay fixed
+          </div>
+        </div>
+      )}
+
+      {/* Custom route badge */}
+      {isCustom && (
+        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+          <div className="bg-amber-500 text-white text-[11px] font-semibold px-3 py-1.5 rounded-full shadow whitespace-nowrap">
+            ✎ Custom Route — edited by you · pickup &amp; delivery unchanged
+          </div>
+        </div>
+      )}
 
       {/* Route selector badges */}
       {result && result.routes.length > 1 && (
@@ -1840,6 +1904,7 @@ function RouteMap({ pickup, delivery, stops = [], onStatesDetected, isLoaded }: 
 // ─── Step 7: State Information ────────────────────────────────────────────────
 
 function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p: Partial<FormData>) => void; isLoaded: boolean }) {
+  const { toast } = useToast();
   const [addOpen, setAddOpen] = useState(false);
   const [addQuery, setAddQuery] = useState("");
   const addRef = useRef<HTMLDivElement>(null);
@@ -1889,7 +1954,7 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
     setAddOpen(false);
   };
 
-  const handleStatesDetected = (mapStates: string[], _summary: string) => {
+  const handleStatesDetected = (mapStates: string[], _summary: string, isCustomDrag?: boolean) => {
     // Start with map-detected states (already run-length encoded in RouteMap)
     const states = [...mapStates];
 
@@ -1907,27 +1972,93 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
 
     for (let i = 0; i + 1 < stopSeq.length; i++) {
       const abbr = stopSeq[i];
-      if (!abbr || abbr !== stopSeq[i + 1]) continue;         // only act on same-state pairs
+      if (!abbr || abbr !== stopSeq[i + 1]) continue;
       const fullName = abbrToFull(abbr);
       if (!fullName) continue;
-      // Find the last occurrence of this state and inject one more right after it,
-      // unless the next position already has the same state (idempotent).
       const lastIdx = states.lastIndexOf(fullName);
       if (lastIdx >= 0 && states[lastIdx + 1] !== fullName) {
         states.splice(lastIdx + 1, 0, fullName);
       }
     }
 
-    const newRouteInputs: Record<string, string>  = {};
+    const newRouteInputs: Record<string, string>   = {};
     const newPermitRequested: Record<string, boolean> = {};
-    const newPermitTypes: Record<string, string>  = {};
-    states.forEach((s, i) => {
-      const abbr = STATE_ABBR[s] ?? s;
-      newRouteInputs[sk(i)]     = getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city);
-      newPermitRequested[sk(i)] = true;
-      newPermitTypes[sk(i)]     = (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0];
-    });
-    update({ selectedStates: states, stateRouteInputs: newRouteInputs, permitRequested: newPermitRequested, statePermitTypes: newPermitTypes });
+    const newPermitTypes: Record<string, string>   = {};
+    const newPermitDates: Record<string, string>   = {};
+
+    if (isCustomDrag) {
+      // ── Merge: preserve existing permit selections for states that remain ──
+      // Build lookup: state full-name + occurrence-number → old values
+      const occCount: Record<string, number> = {};
+      const oldByKey: Record<string, { req: boolean; type: string; date: string }> = {};
+      formData.selectedStates.forEach((state, i) => {
+        occCount[state] = (occCount[state] ?? 0) + 1;
+        const key = `${state}|${occCount[state]}`;
+        oldByKey[key] = {
+          req:  formData.permitRequested[sk(i)] ?? true,
+          type: formData.statePermitTypes[sk(i)] ?? "",
+          date: formData.statePermitDates[sk(i)] ?? "",
+        };
+      });
+
+      const newOccCount: Record<string, number> = {};
+      states.forEach((s, i) => {
+        const abbr = STATE_ABBR[s] ?? s;
+        newOccCount[s] = (newOccCount[s] ?? 0) + 1;
+        const key = `${s}|${newOccCount[s]}`;
+        const old = oldByKey[key];
+        newRouteInputs[sk(i)]     = getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city);
+        newPermitRequested[sk(i)] = old ? old.req  : true;
+        newPermitTypes[sk(i)]     = old ? old.type : (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0];
+        newPermitDates[sk(i)]     = old ? old.date : "";
+      });
+
+      // Toast: route updated
+      toast({
+        title: "Route updated",
+        description: "States, mileage, and requested routes refreshed. Pickup, delivery, and stops were not changed.",
+        duration: 4000,
+      });
+
+      // Additional warning if the state list changed
+      const oldSet  = new Set(formData.selectedStates);
+      const newSet  = new Set(states);
+      const added   = states.filter((s) => !oldSet.has(s));
+      const removed = formData.selectedStates.filter((s) => !newSet.has(s));
+      if (added.length > 0 || removed.length > 0) {
+        const oldAbbrs = [...new Set(formData.selectedStates.map((s) => STATE_ABBR[s] ?? s))].join(", ");
+        const newAbbrs = [...new Set(states.map((s) => STATE_ABBR[s] ?? s))].join(", ");
+        toast({
+          title: "Route states changed",
+          description: `From: ${oldAbbrs}\nTo: ${newAbbrs}\nPlease review permit selections.`,
+          duration: 6000,
+        });
+      }
+
+      update({
+        selectedStates: states,
+        stateRouteInputs: newRouteInputs,
+        permitRequested: newPermitRequested,
+        statePermitTypes: newPermitTypes,
+        statePermitDates: newPermitDates,
+        isCustomRoute: true,
+      });
+    } else {
+      // ── Standard: replace everything ──
+      states.forEach((s, i) => {
+        const abbr = STATE_ABBR[s] ?? s;
+        newRouteInputs[sk(i)]     = getDefaultRouteText(abbr, formData.pickup.city, formData.delivery.city);
+        newPermitRequested[sk(i)] = true;
+        newPermitTypes[sk(i)]     = (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0];
+      });
+      update({
+        selectedStates: states,
+        stateRouteInputs: newRouteInputs,
+        permitRequested: newPermitRequested,
+        statePermitTypes: newPermitTypes,
+        isCustomRoute: false,
+      });
+    }
   };
 
   const setPermitDate = (idx: number, val: string) =>
@@ -1956,7 +2087,7 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
       newPermitRequested[sk(i)] = true;
       newPermitTypes[sk(i)]    = (STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS)[0];
     });
-    update({ selectedStates: states, stateRouteInputs: newRouteInputs, permitRequested: newPermitRequested, statePermitTypes: newPermitTypes });
+    update({ selectedStates: states, stateRouteInputs: newRouteInputs, permitRequested: newPermitRequested, statePermitTypes: newPermitTypes, isCustomRoute: false });
   };
 
   return (
@@ -1979,11 +2110,19 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
             {name}
           </button>
         ))}
+        {formData.isCustomRoute && (
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-300">
+            ✎ Custom Route — edited by you
+          </span>
+        )}
       </div>
 
       {/* Full-width map */}
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-slate-700">Select Route</h3>
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-slate-700">Select Route</h3>
+          <p className="text-xs text-slate-400 italic">Pickup, delivery &amp; stops stay fixed — drag the route line to adjust only the road path</p>
+        </div>
         <div className="border border-slate-200 rounded-xl overflow-hidden" style={{ height: "340px" }}>
           <RouteMap
             pickup={formData.pickup}
@@ -2464,7 +2603,14 @@ function Step9({ formData }: { formData: FormData }) {
 
         {/* Route states */}
         <div className="space-y-3">
-          <h3 className="font-semibold text-slate-900 border-b pb-2">Route States</h3>
+          <div className="border-b pb-2 flex items-center gap-2 flex-wrap">
+            <h3 className="font-semibold text-slate-900">Route States</h3>
+            {formData.isCustomRoute && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300">
+                ✎ Custom Route — edited by user
+              </span>
+            )}
+          </div>
           <div className="space-y-1.5 text-sm">
             {formData.selectedStates.length === 0 ? (
               <p className="text-slate-400 italic">No states on route.</p>

@@ -1,0 +1,447 @@
+Use this updated Replit prompt. It clearly says the change happens **only in the State tab** and **does not change pickup/delivery/stops**.
+
+```text
+You are a senior React / Google Maps frontend engineer working on my existing PermitRoute AI project.
+
+Do NOT rebuild the app from scratch.
+Do NOT redesign the current UI.
+Do NOT remove or break existing features.
+
+Only add route-adjustment behavior inside the existing New Trip → State tab.
+
+Keep the current design, layout, trip wizard, pickup/delivery/stops flow, route options, state route table, annual permit logic, RPA logic, company switcher, equipment logic, and review page.
+
+==================================================
+FEATURE: CUSTOM ROUTE ADJUSTMENT INSIDE STATE TAB ONLY
+==================================================
+
+Important clarification:
+The user should make small route/road changes inside the **State tab**.
+
+Pickup address, Delivery address, and Intermediate Stops should NOT change.
+
+The user is not changing the origin, destination, or stops.
+The user is only dragging the road/path between those fixed points.
+
+Example:
+Pickup stays Houston, TX.
+Delivery stays Fresno, CA.
+Stops stay the same.
+User drags the route line on Google Map to use a different road/corridor.
+Then the State tab refreshes the route states and requested route details.
+
+==================================================
+1. WHERE THIS FEATURE SHOULD LIVE
+==================================================
+
+Implement this only in:
+
+New Trip Wizard → State Information tab / State tab
+
+Do not move this feature to Pickup & Delivery tab.
+
+State tab should contain:
+
+- route options
+- Google Map route preview
+- draggable selected route
+- State Route Table
+- state permit checkboxes
+- state permit type selectors
+- requested route fields
+
+==================================================
+2. USER FLOW
+==================================================
+
+Expected user flow:
+
+1. User enters Pickup address in Pickup/Delivery tab.
+2. User enters Delivery address in Pickup/Delivery tab.
+3. User optionally adds intermediate stops.
+4. User goes to State tab.
+5. State tab shows recommended route options.
+6. User selects one recommended route.
+7. Selected route appears on Google Map.
+8. User drags the route line to adjust the road/path.
+9. Pickup, Delivery, and Stops remain unchanged.
+10. App recalculates only the route path data.
+11. State Route Table refreshes.
+12. Review & Submit reflects the custom route.
+
+==================================================
+3. DO NOT CHANGE PICKUP / DELIVERY / STOPS
+==================================================
+
+When user drags the route:
+
+Do NOT modify:
+- pickup address
+- pickup latitude/longitude
+- delivery address
+- delivery latitude/longitude
+- any stop address
+- any stop latitude/longitude
+- stop order
+- stop type
+
+Only update:
+- selected route geometry/polyline
+- total miles
+- estimated travel time
+- ordered states crossed
+- requested route text per state
+- state route table
+- review route summary
+
+Add a small note in State tab:
+
+“Pickup, delivery, and stops stay fixed. Drag the route line to adjust only the road path.”
+
+==================================================
+4. GOOGLE MAPS DRAGGABLE ROUTE
+==================================================
+
+Use Google Maps DirectionsRenderer with draggable enabled if the current implementation supports Directions API.
+
+Expected behavior:
+
+- DirectionsService generates route options using fixed pickup, delivery, and stops.
+- DirectionsRenderer displays selected route.
+- Selected route should be draggable.
+- User drags route line to another road.
+- Listen for directions_changed event.
+- Read updated directions from DirectionsRenderer.
+- Update app route state.
+
+Conceptual example:
+
+const directionsRenderer = new google.maps.DirectionsRenderer({
+  draggable: true,
+  suppressMarkers: false,
+});
+
+directionsRenderer.addListener("directions_changed", () => {
+  const updatedDirections = directionsRenderer.getDirections();
+  handleRouteChangedInsideStateTab(updatedDirections);
+});
+
+Do not copy blindly if the project structure differs. Implement equivalent behavior using the existing code style.
+
+==================================================
+5. ROUTE UPDATE AFTER DRAG
+==================================================
+
+Create or update a handler:
+
+handleRouteChangedInsideStateTab(updatedDirections)
+
+This handler should:
+
+1. Keep pickup/delivery/stops unchanged.
+2. Extract updated route legs and steps.
+3. Extract updated polyline if available.
+4. Recalculate total miles.
+5. Recalculate estimated duration.
+6. Determine ordered states crossed.
+7. Deduplicate states while preserving first appearance order.
+8. Update State Route Table.
+9. Update requested route text per state.
+10. Update selected route object.
+11. Mark route as custom.
+12. Update Review & Submit route summary.
+13. Show toast:
+   “Route updated. State table refreshed. Pickup and delivery were not changed.”
+
+==================================================
+6. STATE TABLE REFRESH RULES
+==================================================
+
+After route drag, refresh the State Route Table.
+
+Rules:
+
+- Show all states crossed by the updated route.
+- Preserve travel order.
+- Deduplicate states by first appearance.
+- Do not alphabetically sort.
+- Keep checkbox enabled for each state.
+- Keep previously selected state checkbox values when the same state still exists.
+- Keep permit type selection when the same state still exists.
+- If a new state appears, add it with Get Permit checked by default.
+- If a state is no longer on the route, remove it from active route table or show it in a small “Removed from route” notice.
+- Review & Submit must show updated route states.
+
+Example:
+
+Before drag:
+TX → NM → AZ → CA
+
+User drags route north.
+
+After drag:
+TX → OK → KS → CO → UT → NV → CA
+
+State Route Table should update to:
+
+1. Texas
+2. Oklahoma
+3. Kansas
+4. Colorado
+5. Utah
+6. Nevada
+7. California
+
+Do not output:
+CA, CO, KS, NV, OK, TX, UT
+
+==================================================
+7. REQUESTED ROUTE FIELD UPDATE
+==================================================
+
+Each state row has a Requested Route field.
+
+After dragging route:
+
+- update Requested Route text for every state
+- use Google route step summary if available
+- if exact route parsing is hard, generate high-level readable demo text from route steps
+
+Example after route drag:
+
+Texas:
+I-45 N / US-287 N toward Oklahoma
+
+Oklahoma:
+US-287 / I-35 corridor through Oklahoma City
+
+Kansas:
+I-35 N / I-70 W corridor
+
+Colorado:
+I-70 W through Denver corridor
+
+Utah:
+I-70 W / I-15 S corridor
+
+Nevada:
+I-15 S through Las Vegas area
+
+California:
+I-15 S, CA-99 N toward Fresno
+
+==================================================
+8. ROUTE OPTIONS + CUSTOM ROUTE LABEL
+==================================================
+
+Keep existing route option UI.
+
+Behavior:
+
+- User selects recommended Route A, Route B, or Route C.
+- Selected route appears on map inside State tab.
+- Only selected route is draggable.
+- Alternative routes may remain visible if already implemented.
+- If user selects another recommended route, reset custom route changes.
+- If user drags the selected route, label it:
+
+“Custom Route — edited by user”
+
+Add a badge near route summary:
+
+Custom Route
+
+Add helper text:
+
+“Route was adjusted in the State tab. Pickup, delivery, and stops are unchanged.”
+
+==================================================
+9. USER FEEDBACK
+==================================================
+
+After user drags route and it updates:
+
+Show toast or banner:
+
+“Route updated. We refreshed states, mileage, and requested routes.”
+
+If states changed, show warning:
+
+“Route states changed from TX, NM, AZ, CA to TX, OK, KS, CO, UT, NV, CA. Please review permit selections.”
+
+Also show:
+
+“Pickup, delivery, and stops were not changed.”
+
+==================================================
+10. MAP UI INSIDE STATE TAB
+==================================================
+
+In the State tab map section, add helper text:
+
+“Tip: Drag the blue route line to adjust the road path. Pickup, delivery, and stops stay fixed.”
+
+If Google route dragging is not available due to API or project setup:
+
+- keep current map
+- add a demo button:
+  “Simulate Route Drag”
+- when clicked, update route from current route to a different route variant
+- refresh State Route Table
+- keep pickup/delivery/stops unchanged
+
+Preferred implementation:
+real draggable Google Maps route.
+
+Fallback implementation:
+simulate route drag for demo.
+
+==================================================
+11. ROUTE STATE EXTRACTION
+==================================================
+
+If existing route-state extraction logic exists, reuse it.
+
+If not, create helper:
+
+extractOrderedStatesFromDirections(directionsResult)
+
+This helper should:
+
+- inspect route legs and steps
+- extract route path/state info
+- preserve state order
+- deduplicate by first appearance
+
+For prototype:
+If exact state detection from Google route geometry is too complex, use existing fake route variant/state mapping, but structure the code so real reverse-geocoding/state-boundary logic can be added later.
+
+==================================================
+12. REVIEW & SUBMIT UPDATE
+==================================================
+
+Review & Submit page must reflect the dragged/custom route.
+
+Show:
+
+- selected route option name
+- if edited by dragging:
+  “Custom Route — edited by user”
+- pickup address unchanged
+- delivery address unchanged
+- stops unchanged
+- updated total miles
+- updated estimated time
+- updated ordered states
+- updated selected/unselected permit states
+- updated permit type per state
+- updated requested route text per state
+
+Do not remove any existing Review & Submit sections.
+
+==================================================
+13. DATA MODEL ADDITION
+==================================================
+
+Add or update selectedRoute model:
+
+selectedRoute: {
+  id: string;
+  name: string;
+  isCustom: boolean;
+  source: "recommended" | "user_dragged";
+  totalMiles?: number;
+  estimatedDuration?: string;
+  orderedStates: RouteState[];
+  googleDirectionsResult?: any;
+  polyline?: string;
+  pickupAddressId?: string;
+  deliveryAddressId?: string;
+  stopIds?: string[];
+}
+
+RouteState:
+{
+  order: number;
+  stateCode: string;
+  stateName: string;
+  getPermit: boolean;
+  permitType?: string;
+  requestedRoute: string;
+  filingMethod: "RPA Supported" | "Manual / Future Automation" | "Not Automated Yet";
+}
+
+Important:
+The selectedRoute may reference pickup/delivery/stops, but dragging must not modify those address objects.
+
+==================================================
+14. PRESERVE EXISTING STATE SELECTIONS
+==================================================
+
+When route changes:
+
+Use merge logic:
+
+oldStatesByCode = previous state table
+
+for each newState in updated route states:
+  if oldStatesByCode has same stateCode:
+      keep getPermit value
+      keep permitType value
+      update order
+      update requestedRoute
+  else:
+      add new state
+      getPermit = true
+      permitType = ""
+      requestedRoute = generated route text
+
+For removed states:
+- remove from active route table
+- optionally show:
+  “Removed from route: NM, AZ”
+
+==================================================
+15. DO NOT CHANGE UNRELATED FEATURES
+==================================================
+
+Do not change:
+
+- Pickup & Delivery tab UI
+- Additional Stop address UI
+- Google Places autocomplete
+- company switcher
+- equipment pages
+- annual permit exact truck + trailer logic
+- RPA job logic
+- dashboard layout
+- support form
+- documents page
+- AI route analysis page
+
+Only update the State tab map route interaction and route-dependent state table/review logic.
+
+==================================================
+16. ACCEPTANCE CRITERIA
+==================================================
+
+A. User can adjust road path only inside State tab.
+B. Pickup address does not change after route drag.
+C. Delivery address does not change after route drag.
+D. Stop addresses do not change after route drag.
+E. Selected route line is draggable on Google Map if supported.
+F. After drag, State Route Table refreshes.
+G. Ordered states remain in travel order.
+H. Deduplication preserves first appearance order.
+I. New states are added to table.
+J. Removed states no longer appear as active route states.
+K. Existing selected state checkboxes are preserved when possible.
+L. Permit type selections are preserved when possible.
+M. Route is labeled “Custom Route — edited by user.”
+N. Review & Submit shows updated custom route.
+O. Existing UI design remains unchanged.
+P. Existing annual permit, RPA, company switcher, equipment, address, and support form features remain unchanged.
+Q. If real drag is not possible, fallback “Simulate Route Drag” works in State tab only.
+
+Please implement only this State tab custom route adjustment feature on top of the existing UI.
+```
