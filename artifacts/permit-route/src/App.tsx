@@ -16,7 +16,6 @@ import Company from "@/pages/Company";
 import RpaJobs from "@/pages/RpaJobs";
 import RpaJobMonitor from "@/pages/RpaJobMonitor";
 import Documents from "@/pages/Documents";
-import AiRoute from "@/pages/AiRoute";
 import AdminDashboard from "@/pages/AdminDashboard";
 import Settings from "@/pages/Settings";
 
@@ -40,7 +39,6 @@ function Router() {
             <Route path="/rpa-jobs" component={RpaJobs} />
             <Route path="/rpa-jobs/:id" component={RpaJobMonitor} />
             <Route path="/documents" component={Documents} />
-            <Route path="/ai-route" component={AiRoute} />
             <Route path="/admin" component={AdminDashboard} />
             <Route path="/settings" component={Settings} />
             <Route component={NotFound} />

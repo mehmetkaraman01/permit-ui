@@ -13,7 +13,6 @@ import {
   Menu,
   PlusCircle,
   Files,
-  Route,
   ShieldAlert,
   Bell,
   AlertTriangle,
@@ -48,7 +47,6 @@ const navItems = [
   { href: "/company", label: "Company Profile", icon: Building2 },
   { href: "/rpa-jobs", label: "RPA Jobs", icon: Cpu },
   { href: "/documents", label: "Documents", icon: Files },
-  { href: "/ai-route", label: "AI Route Analysis", icon: Route },
   { href: "/admin", label: "Admin Dashboard", icon: ShieldAlert },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

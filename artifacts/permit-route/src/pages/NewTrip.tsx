@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useToast } from "@/hooks/use-toast";
 import { useStore, Equipment, AxleInfo } from "@/data/fakeData";
 import {
-  CheckCircle2, ChevronRight, ChevronLeft, MapPin, Truck, Box, FileCheck,
+  CheckCircle2, ChevronRight, ChevronLeft, MapPin, Truck, Box,
   CheckSquare, Info, Plus, X, ChevronDown, AlertTriangle, RotateCcw,
 } from "lucide-react";
 
@@ -250,8 +250,7 @@ const STEPS = [
   { id: 5, title: "Axle",               icon: Truck },
   { id: 6, title: "Dimensions",         icon: Box },
   { id: 7, title: "States",             icon: MapPin },
-  { id: 8, title: "Coverage",           icon: FileCheck },
-  { id: 9, title: "Review",             icon: CheckSquare },
+  { id: 8, title: "Review",             icon: CheckSquare },
 ];
 
 // ─── Searchable Equipment Combo ───────────────────────────────────────────────
@@ -757,15 +756,14 @@ export default function NewTrip() {
           {currentStep === 5 && <Step5 formData={formData} update={update} />}
           {currentStep === 6 && <Step6 />}
           {currentStep === 7 && <Step7 formData={formData} update={update} isLoaded={isLoaded} />}
-          {currentStep === 8 && <Step8 formData={formData} />}
-          {currentStep === 9 && <Step9 formData={formData} />}
+          {currentStep === 8 && <Step9 formData={formData} />}
         </CardContent>
 
         <div className="flex items-center justify-between p-6 border-t border-slate-100 bg-slate-50 rounded-b-lg">
           <Button variant="outline" onClick={prevStep} disabled={currentStep === 1} className="gap-2">
             <ChevronLeft className="w-4 h-4" /> Back
           </Button>
-          {currentStep < 9 ? (
+          {currentStep < 8 ? (
             <Button
               onClick={nextStep}
               className="gap-2"
@@ -2325,196 +2323,6 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
               </TableBody>
             </Table>
           </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Step 8: Coverage Check ───────────────────────────────────────────────────
-
-function Step8({ formData }: { formData: FormData }) {
-  const requestedStates = formData.selectedStates;
-  const notRequestedStates: string[] = [];
-
-  type CoverageInfo = {
-    permit: string; truckMatch: boolean; trailerMatch: boolean;
-    status: string; color: string; action: string;
-  };
-
-  function getCoverageInfo(state: string): CoverageInfo | null {
-    const abbr = STATE_ABBR[state] ?? state;
-    if (abbr === "TX") return { permit: "TX-ANN-88421", truckMatch: true,  trailerMatch: true,  status: "Covered",          color: "purple", action: "No new filing"    };
-    if (abbr === "CA") return { permit: "CA-ANN-44192", truckMatch: true,  trailerMatch: false, status: "Trailer Mismatch", color: "orange", action: "Create RPA filing" };
-    if (abbr === "FL") return { permit: "FL-ANN-30211", truckMatch: true,  trailerMatch: true,  status: "RPA Job Created",  color: "blue",   action: "RPA filing queued" };
-    if (abbr === "OK") return { permit: "OK-ANN-73101", truckMatch: true,  trailerMatch: true,  status: "RPA Job Created",  color: "blue",   action: "RPA filing queued" };
-    if (abbr === "IL") return { permit: "IL-ANN-60601", truckMatch: true,  trailerMatch: true,  status: "RPA Job Created",  color: "blue",   action: "RPA filing queued" };
-    if (abbr === "WA") return { permit: "WA-ANN-98101", truckMatch: true,  trailerMatch: true,  status: "RPA Job Created",  color: "blue",   action: "RPA filing queued" };
-    if (abbr === "OH") return { permit: "OH-ANN-43201", truckMatch: true,  trailerMatch: true,  status: "RPA Job Created",  color: "blue",   action: "RPA filing queued" };
-    return null;
-  }
-
-  return (
-    <div className="space-y-6 max-w-4xl animate-in fade-in slide-in-from-bottom-4">
-      <div>
-        <h2 className="text-xl font-semibold mb-1">Permit Coverage Check</h2>
-        <p className="text-slate-500 text-sm">Evaluating trip parameters against active annual permits for selected states.</p>
-      </div>
-
-      {requestedStates.length === 0 ? (
-        <div className="p-10 text-center text-slate-400 border border-slate-200 rounded-lg">
-          <p className="text-sm">No states selected for permit filing. Go back to Step 7 and check "Get Permit?" for at least one state.</p>
-        </div>
-      ) : (
-        <>
-          <div className="overflow-x-auto border border-slate-200 rounded-lg shadow-sm">
-            <Table>
-              <TableHeader className="bg-slate-50">
-                <TableRow>
-                  <TableHead className="font-semibold text-slate-900 w-16">State</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Annual Permit</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Truck Match</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Trailer Match</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Coverage</TableHead>
-                  <TableHead className="font-semibold text-slate-900 text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {requestedStates.map((state, idx) => {
-                  const abbr = STATE_ABBR[state] ?? state;
-                  const info = getCoverageInfo(state);
-                  const dupe = isDupeState(requestedStates, idx);
-                  const occ  = stateOccurrence(requestedStates, idx);
-                  const stateCell = (
-                    <TableCell>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Badge variant="outline" className="font-bold">{abbr}</Badge>
-                        {dupe && (
-                          <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[10px] font-semibold">
-                            Pass {occ}
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                  );
-                  if (!info) {
-                    return (
-                      <TableRow key={idx} className={dupe ? "border-l-4 border-l-amber-400" : ""}>
-                        {stateCell}
-                        <TableCell className="text-slate-400 text-sm italic">No annual permit on file</TableCell>
-                        <TableCell className="text-slate-400 text-sm">—</TableCell>
-                        <TableCell className="text-slate-400 text-sm">—</TableCell>
-                        <TableCell><StatusBadge status="No Automation Yet" color="gray" /></TableCell>
-                        <TableCell className="text-right text-sm text-slate-500">Manual / Future Automation</TableCell>
-                      </TableRow>
-                    );
-                  }
-                  return (
-                    <TableRow key={idx} className={[info.color === "orange" ? "bg-orange-50/30" : "", dupe ? "border-l-4 border-l-amber-400" : ""].join(" ")}>
-                      {stateCell}
-                      <TableCell className="font-medium text-slate-900">{info.permit}</TableCell>
-                      <TableCell>
-                        <span className="text-emerald-600 font-medium flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" /> Yes — T-104
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {info.trailerMatch ? (
-                          <span className="text-emerald-600 font-medium flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Yes — RGN-55</span>
-                        ) : (
-                          <span className="text-red-600 font-medium flex items-center gap-1 text-xs"><Info className="w-3 h-3" /> No (expects STEP-48)</span>
-                        )}
-                      </TableCell>
-                      <TableCell><StatusBadge status={info.status} color={info.color} /></TableCell>
-                      <TableCell className="text-right text-sm font-semibold text-primary">{info.action}</TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Detail cards for RPA states only */}
-          {requestedStates.some((s) => RPA_STATES.has(STATE_ABBR[s] ?? s)) && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "TX") && (
-                <Card className="border-purple-200 bg-purple-50 shadow-sm">
-                  <CardContent className="p-4">
-                    <h4 className="font-semibold text-purple-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Texas — Covered</h4>
-                    <p className="text-sm text-purple-800 mb-3">Truck T-104 and trailer RGN-55 match annual permit TX-ANN-88421. Dimensions within limits.</p>
-                    <Badge variant="outline" className="bg-white border-purple-200 text-purple-700">No duplicate Texas filing.</Badge>
-                  </CardContent>
-                </Card>
-              )}
-              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "CA") && (
-                <Card className="border-orange-200 bg-orange-50 shadow-sm">
-                  <CardContent className="p-4">
-                    <h4 className="font-semibold text-orange-900 mb-2 flex items-center gap-2"><Info className="w-4 h-4" /> California — Filing Required</h4>
-                    <p className="text-sm text-orange-800 mb-3">CA permit CA-ANN-44192 expects trailer STEP-48, but RGN-55 is selected. New CA filing required.</p>
-                    <Badge variant="outline" className="bg-white border-orange-200 text-orange-700">California RPA job created after submit.</Badge>
-                  </CardContent>
-                </Card>
-              )}
-              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "FL") && (
-                <Card className="border-blue-200 bg-blue-50 shadow-sm">
-                  <CardContent className="p-4">
-                    <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Florida — RPA Supported</h4>
-                    <p className="text-sm text-blue-800 mb-3">Florida portal is covered by RPA automation. A filing job will be dispatched automatically on submit.</p>
-                    <Badge variant="outline" className="bg-white border-blue-200 text-blue-700">FloridaPortalAdapter queued after submit.</Badge>
-                  </CardContent>
-                </Card>
-              )}
-              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "OK") && (
-                <Card className="border-blue-200 bg-blue-50 shadow-sm">
-                  <CardContent className="p-4">
-                    <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Oklahoma — RPA Supported</h4>
-                    <p className="text-sm text-blue-800 mb-3">Oklahoma portal is covered by RPA automation. A filing job will be dispatched automatically on submit.</p>
-                    <Badge variant="outline" className="bg-white border-blue-200 text-blue-700">OklahomaPortalAdapter queued after submit.</Badge>
-                  </CardContent>
-                </Card>
-              )}
-              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "IL") && (
-                <Card className="border-blue-200 bg-blue-50 shadow-sm">
-                  <CardContent className="p-4">
-                    <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Illinois (Chicago) — RPA Supported</h4>
-                    <p className="text-sm text-blue-800 mb-3">Illinois portal is covered by RPA automation. A filing job will be dispatched automatically on submit.</p>
-                    <Badge variant="outline" className="bg-white border-blue-200 text-blue-700">IllinoisPortalAdapter queued after submit.</Badge>
-                  </CardContent>
-                </Card>
-              )}
-              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "WA") && (
-                <Card className="border-blue-200 bg-blue-50 shadow-sm">
-                  <CardContent className="p-4">
-                    <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Washington — RPA Supported</h4>
-                    <p className="text-sm text-blue-800 mb-3">Washington portal is covered by RPA automation. A filing job will be dispatched automatically on submit.</p>
-                    <Badge variant="outline" className="bg-white border-blue-200 text-blue-700">WashingtonPortalAdapter queued after submit.</Badge>
-                  </CardContent>
-                </Card>
-              )}
-              {requestedStates.some((s) => (STATE_ABBR[s] ?? s) === "OH") && (
-                <Card className="border-blue-200 bg-blue-50 shadow-sm">
-                  <CardContent className="p-4">
-                    <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Ohio — RPA Supported</h4>
-                    <p className="text-sm text-blue-800 mb-3">Ohio portal is covered by RPA automation. A filing job will be dispatched automatically on submit.</p>
-                    <Badge variant="outline" className="bg-white border-blue-200 text-blue-700">OhioPortalAdapter queued after submit.</Badge>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
-          )}
-        </>
-      )}
-
-      {/* States with no permit requested */}
-      {notRequestedStates.length > 0 && (
-        <div className="p-4 border border-slate-200 rounded-lg bg-slate-50 space-y-2">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Route passes through — no permit requested</p>
-          {notRequestedStates.map((state) => (
-            <div key={state} className="flex items-center gap-2 text-sm text-slate-500">
-              <span className="font-mono text-xs bg-slate-200 rounded px-1.5 py-0.5 shrink-0">{STATE_ABBR[state] ?? state}</span>
-              Route passes through this state, but no permit was requested.
-            </div>
-          ))}
         </div>
       )}
     </div>
