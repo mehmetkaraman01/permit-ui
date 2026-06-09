@@ -15,6 +15,7 @@ import { useStore, Equipment, AxleInfo } from "@/data/fakeData";
 import {
   CheckCircle2, ChevronRight, ChevronLeft, MapPin, Truck, Box,
   CheckSquare, Info, Plus, X, ChevronDown, AlertTriangle, RotateCcw,
+  Maximize2, Minimize2,
 } from "lucide-react";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -1906,6 +1907,8 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
   const [addOpen, setAddOpen] = useState(false);
   const [addQuery, setAddQuery] = useState("");
   const addRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [panelCollapsed, setPanelCollapsed] = useState(false);
 
   const availableStates = ALL_STATE_NAMES.filter(
     (s) => s.toLowerCase().includes(addQuery.toLowerCase())
@@ -1918,6 +1921,13 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsFullscreen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [isFullscreen]);
 
   const removeState = (removeIdx: number) => {
     const newStates = formData.selectedStates.filter((_, i) => i !== removeIdx);
@@ -2088,6 +2098,294 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
     update({ selectedStates: states, stateRouteInputs: newRouteInputs, permitRequested: newPermitRequested, statePermitTypes: newPermitTypes, isCustomRoute: false });
   };
 
+  // ── Shared JSX blocks reused in both normal and fullscreen layouts ──────────
+
+  const routePresetsJSX = (
+    <div className="flex items-center gap-2 flex-wrap">
+      <span className="text-xs font-semibold text-slate-600 shrink-0">Quick Presets:</span>
+      {Object.keys(ROUTE_VARIANTS).map((name) => (
+        <button
+          key={name}
+          type="button"
+          onClick={() => applyRouteVariant(name)}
+          className="text-xs px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-primary/30 hover:text-primary transition-all font-medium text-slate-700"
+        >
+          {name}
+        </button>
+      ))}
+      {formData.isCustomRoute && (
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-300">
+          ✎ Custom Route — edited by you
+        </span>
+      )}
+    </div>
+  );
+
+  const stateChipsJSX = (
+    <div className="space-y-2">
+      <h3 className="text-sm font-semibold text-slate-700">Route States (in travel order)</h3>
+      <div className="flex flex-wrap gap-2 min-h-[44px] p-2.5 border border-slate-200 rounded-lg bg-slate-50 items-center">
+        {formData.selectedStates.map((state, idx) => {
+          const abbr = STATE_ABBR[state] ?? state;
+          const dupe = isDupeState(formData.selectedStates, idx);
+          const occ  = stateOccurrence(formData.selectedStates, idx);
+          return (
+            <span
+              key={idx}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
+                formData.permitRequested[sk(idx)] ? "bg-blue-600 text-white" : "bg-slate-300 text-slate-600"
+              } ${dupe ? "ring-2 ring-amber-400 ring-offset-1" : ""}`}
+            >
+              {abbr}
+              {dupe && <span className="opacity-80 font-bold">×{occ}</span>}
+              <button onClick={() => removeState(idx)} className="hover:opacity-70 rounded-full p-0.5 transition-opacity">
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          );
+        })}
+        <div className="relative" ref={addRef}>
+          <button
+            onClick={() => { setAddOpen((v) => !v); setAddQuery(""); }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 border-2 border-dashed border-slate-300 text-slate-500 rounded-full text-xs font-medium hover:border-blue-400 hover:text-blue-600 transition-colors"
+          >
+            <Plus className="w-3 h-3" /> Add State
+          </button>
+          {addOpen && (
+            <div className="absolute top-full left-0 mt-1 w-52 bg-white rounded-xl shadow-xl border border-slate-200 z-30 overflow-hidden">
+              <div className="p-2 border-b border-slate-100">
+                <input
+                  autoFocus
+                  value={addQuery}
+                  onChange={(e) => setAddQuery(e.target.value)}
+                  placeholder="Search state…"
+                  className="w-full text-sm px-2 py-1 rounded-lg border border-slate-200 outline-none focus:border-blue-400"
+                />
+              </div>
+              <div className="max-h-48 overflow-y-auto">
+                {availableStates.length === 0 && (
+                  <p className="text-xs text-slate-400 p-3 text-center">No states found</p>
+                )}
+                {availableStates.map((s) => {
+                  const alreadyOnRoute = formData.selectedStates.includes(s);
+                  return (
+                    <button
+                      key={s}
+                      onClick={() => addState(s)}
+                      className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center justify-between gap-2"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        {s}
+                        {alreadyOnRoute && (
+                          <span className="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded font-medium">+ again</span>
+                        )}
+                      </span>
+                      <span className="text-xs text-slate-400 font-mono shrink-0">{STATE_ABBR[s]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  const validationJSX = (
+    <>
+      {formData.selectedStates.length === 0 && (
+        <p className="text-sm text-red-600 flex items-center gap-1.5">
+          <AlertTriangle className="w-3.5 h-3.5" /> At least one route state is required.
+        </p>
+      )}
+      {formData.selectedStates.length > 0 && !anyPermitRequested && (
+        <p className="text-sm text-red-600 flex items-center gap-1.5">
+          <AlertTriangle className="w-3.5 h-3.5" /> Select at least one state to request a permit.
+        </p>
+      )}
+    </>
+  );
+
+  const stateTableJSX = formData.selectedStates.length > 0 ? (
+    <div className="space-y-3">
+      <h3 className="text-sm font-semibold text-slate-700">State Route Details</h3>
+      <div className="overflow-x-auto border border-slate-200 rounded-lg">
+        <Table>
+          <TableHeader className="bg-slate-50">
+            <TableRow>
+              <TableHead className="font-semibold text-slate-900 w-28">Get Permit?</TableHead>
+              <TableHead className="font-semibold text-slate-900 w-10 text-center">#</TableHead>
+              <TableHead className="font-semibold text-slate-900">State</TableHead>
+              <TableHead className="font-semibold text-slate-900">Permit Date</TableHead>
+              <TableHead className="font-semibold text-slate-900">Permit Type</TableHead>
+              <TableHead className="font-semibold text-slate-900">Requested Route</TableHead>
+              <TableHead className="font-semibold text-slate-900 w-40">Filing Method</TableHead>
+              <TableHead className="font-semibold text-slate-900">Notes</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {formData.selectedStates.map((state, idx) => {
+              const abbr = STATE_ABBR[state] ?? state;
+              const requested = !!formData.permitRequested[sk(idx)];
+              const rpaSupported = RPA_STATES.has(abbr);
+              const dupe = isDupeState(formData.selectedStates, idx);
+              const occ  = stateOccurrence(formData.selectedStates, idx);
+              return (
+                <TableRow
+                  key={idx}
+                  className={[
+                    !requested ? "bg-slate-50/60 opacity-70" : "",
+                    dupe ? "border-l-4 border-l-amber-400" : "",
+                  ].join(" ")}
+                >
+                  <TableCell>
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <Checkbox
+                        checked={requested}
+                        onCheckedChange={(v) => togglePermitRequested(idx, !!v)}
+                      />
+                      <span className={`text-xs font-medium ${requested ? "text-emerald-700" : "text-slate-400"}`}>
+                        {requested ? "Yes" : "No"}
+                      </span>
+                    </label>
+                  </TableCell>
+                  <TableCell className="text-center text-slate-500 font-medium text-sm">{idx + 1}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge className="bg-blue-600 text-white shrink-0">{abbr}</Badge>
+                      {dupe && (
+                        <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[10px] font-semibold shrink-0">
+                          Pass {occ}
+                        </Badge>
+                      )}
+                      <span className="text-xs text-slate-500 hidden sm:block">{state}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Input
+                      type="date"
+                      className="h-8 text-sm w-36"
+                      value={formData.statePermitDates[sk(idx)] ?? ""}
+                      onChange={(e) => setPermitDate(idx, e.target.value)}
+                      disabled={!requested}
+                    />
+                  </TableCell>
+                  <TableCell className="min-w-[160px]">
+                    <select
+                      value={formData.statePermitTypes[sk(idx)] ?? ""}
+                      onChange={(e) => setPermitType(idx, e.target.value)}
+                      disabled={!requested}
+                      className="h-8 w-full text-xs px-2 rounded-md border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 disabled:bg-slate-50"
+                    >
+                      {(STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS).map((opt) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
+                    </select>
+                  </TableCell>
+                  <TableCell className="max-w-[240px]">
+                    <Input
+                      className="h-8 text-sm"
+                      value={formData.stateRouteInputs[sk(idx)] ?? ""}
+                      onChange={(e) => setRouteInput(idx, e.target.value)}
+                      placeholder="Enter requested route…"
+                      disabled={!requested}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    {!requested ? (
+                      <span className="text-xs text-slate-400 italic">No permit requested</span>
+                    ) : rpaSupported ? (
+                      <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-medium">RPA Supported</Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-slate-600 border-slate-300 text-xs">Manual / Future Automation</Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-xs text-slate-500">
+                    {!requested
+                      ? "No permit requested"
+                      : rpaSupported
+                      ? "RPA filing if no annual permit"
+                      : "Manual filing required"}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  ) : null;
+
+  // ── Fullscreen mode ──────────────────────────────────────────────────────────
+
+  if (isFullscreen) {
+    return (
+      <div className="fixed inset-0 z-50 bg-white flex flex-col animate-in fade-in duration-150">
+        {/* Header bar */}
+        <div className="h-12 flex items-center justify-between px-4 bg-slate-900 border-b border-slate-800 shrink-0">
+          <div className="flex items-center gap-3">
+            <span className="text-white font-semibold text-sm">State Information — Route Editor</span>
+            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-amber-500 text-white">
+              Editing Route in Fullscreen Mode
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-slate-400 hidden sm:block">Press ESC to exit</span>
+            <button
+              onClick={() => setIsFullscreen(false)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-colors"
+            >
+              <Minimize2 className="w-4 h-4" /> Exit Fullscreen
+            </button>
+          </div>
+        </div>
+
+        {/* Body: map + collapsible right panel */}
+        <div className="flex flex-1 overflow-hidden relative">
+          {/* Map fills remaining width */}
+          <div className="flex-1 min-w-0">
+            <RouteMap
+              pickup={formData.pickup}
+              delivery={formData.delivery}
+              stops={formData.stops}
+              onStatesDetected={handleStatesDetected}
+              isLoaded={isLoaded}
+            />
+          </div>
+
+          {/* Panel collapse toggle button */}
+          <button
+            onClick={() => setPanelCollapsed((v) => !v)}
+            className="absolute z-20 top-1/2 -translate-y-1/2 w-5 h-14 bg-white border border-slate-200 rounded-l-md shadow-md flex items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors"
+            style={{ right: panelCollapsed ? 0 : 420 }}
+            title={panelCollapsed ? "Show panel" : "Hide panel"}
+          >
+            {panelCollapsed ? <ChevronLeft className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+          </button>
+
+          {/* Right panel */}
+          <div
+            className={`shrink-0 border-l border-slate-200 bg-white overflow-y-auto transition-all duration-200 ${
+              panelCollapsed ? "w-0 overflow-hidden" : "w-[420px]"
+            }`}
+          >
+            {!panelCollapsed && (
+              <div className="p-4 space-y-5 min-w-[420px]">
+                {routePresetsJSX}
+                {stateChipsJSX}
+                {validationJSX}
+                {stateTableJSX}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Normal (embedded) mode ───────────────────────────────────────────────────
+
   return (
     <div className="space-y-6 max-w-4xl animate-in fade-in slide-in-from-bottom-4">
       <div>
@@ -2095,31 +2393,21 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
         <p className="text-slate-500 text-sm">Pick a route — states are auto-detected in travel order. Check "Get Permit?" for each state you need filed.</p>
       </div>
 
-      {/* Route Variant Presets */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-xs font-semibold text-slate-600 shrink-0">Quick Presets:</span>
-        {Object.keys(ROUTE_VARIANTS).map((name) => (
-          <button
-            key={name}
-            type="button"
-            onClick={() => applyRouteVariant(name)}
-            className="text-xs px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-primary/30 hover:text-primary transition-all font-medium text-slate-700"
-          >
-            {name}
-          </button>
-        ))}
-        {formData.isCustomRoute && (
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-300">
-            ✎ Custom Route — edited by you
-          </span>
-        )}
-      </div>
+      {routePresetsJSX}
 
-      {/* Full-width map */}
+      {/* Map with fullscreen toggle */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-700">Select Route</h3>
-          <p className="text-xs text-slate-400 italic">Pickup, delivery &amp; stops stay fixed — drag the route line to adjust only the road path</p>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold text-slate-700 shrink-0">Select Route</h3>
+          <div className="flex items-center gap-3 min-w-0">
+            <p className="text-xs text-slate-400 italic hidden md:block truncate">Pickup, delivery &amp; stops stay fixed — drag the route line to adjust only the road path</p>
+            <button
+              onClick={() => { setPanelCollapsed(false); setIsFullscreen(true); }}
+              className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-primary/5 hover:border-primary/30 hover:text-primary text-slate-600 text-xs font-medium transition-all"
+            >
+              <Maximize2 className="w-3.5 h-3.5" /> Fullscreen Map
+            </button>
+          </div>
         </div>
         <div className="border border-slate-200 rounded-xl overflow-hidden" style={{ height: "340px" }}>
           <RouteMap
@@ -2133,198 +2421,9 @@ function Step7({ formData, update, isLoaded }: { formData: FormData; update: (p:
         <p className="text-xs text-slate-400">Click a route badge or a line on the map to switch routes. States update automatically in travel order.</p>
       </div>
 
-      {/* States chips */}
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-slate-700">Route States (in travel order)</h3>
-        <div className="flex flex-wrap gap-2 min-h-[44px] p-2.5 border border-slate-200 rounded-lg bg-slate-50 items-center">
-          {formData.selectedStates.map((state, idx) => {
-            const abbr = STATE_ABBR[state] ?? state;
-            const dupe = isDupeState(formData.selectedStates, idx);
-            const occ  = stateOccurrence(formData.selectedStates, idx);
-            return (
-              <span
-                key={idx}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
-                  formData.permitRequested[sk(idx)] ? "bg-blue-600 text-white" : "bg-slate-300 text-slate-600"
-                } ${dupe ? "ring-2 ring-amber-400 ring-offset-1" : ""}`}
-              >
-                {abbr}
-                {dupe && <span className="opacity-80 font-bold">×{occ}</span>}
-                <button onClick={() => removeState(idx)} className="hover:opacity-70 rounded-full p-0.5 transition-opacity">
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            );
-          })}
-          <div className="relative" ref={addRef}>
-            <button
-              onClick={() => { setAddOpen((v) => !v); setAddQuery(""); }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 border-2 border-dashed border-slate-300 text-slate-500 rounded-full text-xs font-medium hover:border-blue-400 hover:text-blue-600 transition-colors"
-            >
-              <Plus className="w-3 h-3" /> Add State
-            </button>
-            {addOpen && (
-              <div className="absolute top-full left-0 mt-1 w-52 bg-white rounded-xl shadow-xl border border-slate-200 z-20 overflow-hidden">
-                <div className="p-2 border-b border-slate-100">
-                  <input
-                    autoFocus
-                    value={addQuery}
-                    onChange={(e) => setAddQuery(e.target.value)}
-                    placeholder="Search state…"
-                    className="w-full text-sm px-2 py-1 rounded-lg border border-slate-200 outline-none focus:border-blue-400"
-                  />
-                </div>
-                <div className="max-h-48 overflow-y-auto">
-                  {availableStates.length === 0 && (
-                    <p className="text-xs text-slate-400 p-3 text-center">No states found</p>
-                  )}
-                  {availableStates.map((s) => {
-                    const alreadyOnRoute = formData.selectedStates.includes(s);
-                    return (
-                      <button
-                        key={s}
-                        onClick={() => addState(s)}
-                        className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center justify-between gap-2"
-                      >
-                        <span className="flex items-center gap-1.5">
-                          {s}
-                          {alreadyOnRoute && (
-                            <span className="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded font-medium">+ again</span>
-                          )}
-                        </span>
-                        <span className="text-xs text-slate-400 font-mono shrink-0">{STATE_ABBR[s]}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Validation errors */}
-      {formData.selectedStates.length === 0 && (
-        <p className="text-sm text-red-600 flex items-center gap-1.5">
-          <AlertTriangle className="w-3.5 h-3.5" /> At least one route state is required.
-        </p>
-      )}
-      {formData.selectedStates.length > 0 && !anyPermitRequested && (
-        <p className="text-sm text-red-600 flex items-center gap-1.5">
-          <AlertTriangle className="w-3.5 h-3.5" /> Select at least one state to request a permit.
-        </p>
-      )}
-
-      {/* State route table */}
-      {formData.selectedStates.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-slate-700">State Route Details</h3>
-          <div className="overflow-x-auto border border-slate-200 rounded-lg">
-            <Table>
-              <TableHeader className="bg-slate-50">
-                <TableRow>
-                  <TableHead className="font-semibold text-slate-900 w-28">Get Permit?</TableHead>
-                  <TableHead className="font-semibold text-slate-900 w-10 text-center">#</TableHead>
-                  <TableHead className="font-semibold text-slate-900">State</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Permit Date</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Permit Type</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Requested Route</TableHead>
-                  <TableHead className="font-semibold text-slate-900 w-40">Filing Method</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Notes</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {formData.selectedStates.map((state, idx) => {
-                  const abbr = STATE_ABBR[state] ?? state;
-                  const requested = !!formData.permitRequested[sk(idx)];
-                  const rpaSupported = RPA_STATES.has(abbr);
-                  const dupe = isDupeState(formData.selectedStates, idx);
-                  const occ  = stateOccurrence(formData.selectedStates, idx);
-                  return (
-                    <TableRow
-                      key={idx}
-                      className={[
-                        !requested ? "bg-slate-50/60 opacity-70" : "",
-                        dupe ? "border-l-4 border-l-amber-400" : "",
-                      ].join(" ")}
-                    >
-                      <TableCell>
-                        <label className="flex items-center gap-2 cursor-pointer select-none">
-                          <Checkbox
-                            checked={requested}
-                            onCheckedChange={(v) => togglePermitRequested(idx, !!v)}
-                          />
-                          <span className={`text-xs font-medium ${requested ? "text-emerald-700" : "text-slate-400"}`}>
-                            {requested ? "Yes" : "No"}
-                          </span>
-                        </label>
-                      </TableCell>
-                      <TableCell className="text-center text-slate-500 font-medium text-sm">{idx + 1}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Badge className="bg-blue-600 text-white shrink-0">{abbr}</Badge>
-                          {dupe && (
-                            <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[10px] font-semibold shrink-0">
-                              Pass {occ}
-                            </Badge>
-                          )}
-                          <span className="text-xs text-slate-500 hidden sm:block">{state}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Input
-                          type="date"
-                          className="h-8 text-sm w-36"
-                          value={formData.statePermitDates[sk(idx)] ?? ""}
-                          onChange={(e) => setPermitDate(idx, e.target.value)}
-                          disabled={!requested}
-                        />
-                      </TableCell>
-                      <TableCell className="min-w-[160px]">
-                        <select
-                          value={formData.statePermitTypes[sk(idx)] ?? ""}
-                          onChange={(e) => setPermitType(idx, e.target.value)}
-                          disabled={!requested}
-                          className="h-8 w-full text-xs px-2 rounded-md border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 disabled:bg-slate-50"
-                        >
-                          {(STATE_PERMIT_TYPES[abbr] ?? DEFAULT_PERMIT_OPTIONS).map((opt) => (
-                            <option key={opt} value={opt}>{opt}</option>
-                          ))}
-                        </select>
-                      </TableCell>
-                      <TableCell className="max-w-[240px]">
-                        <Input
-                          className="h-8 text-sm"
-                          value={formData.stateRouteInputs[sk(idx)] ?? ""}
-                          onChange={(e) => setRouteInput(idx, e.target.value)}
-                          placeholder="Enter requested route…"
-                          disabled={!requested}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        {!requested ? (
-                          <span className="text-xs text-slate-400 italic">No permit requested</span>
-                        ) : rpaSupported ? (
-                          <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-medium">RPA Supported</Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-slate-600 border-slate-300 text-xs">Manual / Future Automation</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs text-slate-500">
-                        {!requested
-                          ? "No permit requested"
-                          : rpaSupported
-                          ? "RPA filing if no annual permit"
-                          : "Manual filing required"}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-      )}
+      {stateChipsJSX}
+      {validationJSX}
+      {stateTableJSX}
     </div>
   );
 }

@@ -1,0 +1,178 @@
+You are a senior React / Google Maps frontend engineer working on my existing PermitRoute AI project.
+
+Do NOT rebuild the app from scratch.
+Do NOT redesign the current UI.
+Do NOT remove or break existing features.
+Only update the State Information (States tab) map UX behavior.
+
+==================================================
+FEATURE: FULLSCREEN TOGGLE MAP IN STATES TAB
+==================================================
+
+Context:
+Inside New Trip Wizard → State Information tab, there is a Google Map showing route and states.
+
+We need to improve usability by allowing the user to switch between:
+1. Fullscreen Map Mode (for easier route editing)
+2. Normal Embedded Mode (current UI layout)
+
+IMPORTANT:
+- This applies ONLY to the States tab map
+- Pickup, Delivery, Stops, and all other tabs remain unchanged
+
+==================================================
+1. FULLSCREEN MAP TOGGLE
+==================================================
+
+Add a toggle button on the State tab map UI:
+
+Button:
+- “Fullscreen Map”
+- When active → “Exit Fullscreen”
+
+Behavior:
+
+When user clicks "Fullscreen Map":
+- Expand ONLY the map container to fullscreen overlay mode
+- Hide surrounding UI panels inside State tab (but DO NOT navigate away)
+- Keep route options, state table, and controls accessible OR show them in a collapsible side panel
+- Map should take full screen width and height
+- Maintain ability to drag route and interact with map
+
+When user clicks "Exit Fullscreen":
+- Restore original layout inside State tab
+- Map returns to its original embedded position
+- No data reset should happen
+
+==================================================
+2. LAYOUT BEHAVIOR IN FULLSCREEN MODE
+==================================================
+
+In fullscreen mode:
+
+Option A (preferred):
+- Map occupies 100% viewport
+- Right side collapsible panel contains:
+  - Route options (A/B/C)
+  - State Route Table
+  - Selected route summary
+  - Buttons (Simulate Route / Reset Route)
+
+Option B (fallback if simpler):
+- Map full screen
+- Floating bottom drawer shows:
+  - state table summary
+  - selected route info
+
+DO NOT REMOVE ANY EXISTING FUNCTIONALITY
+
+==================================================
+3. STATE TAB INTEGRATION RULES
+==================================================
+
+While in fullscreen mode:
+
+- User can still drag route on Google Maps (if enabled)
+- Any route changes must still update:
+  - State Route Table
+  - Requested Route per state
+  - Permit type selections
+  - Review & Submit data
+  - mileage and duration
+
+- Pickup / Delivery / Stops MUST NOT change
+
+==================================================
+4. MAP INTERACTION REQUIREMENTS
+==================================================
+
+Map must support:
+
+- Route selection (Route A/B/C)
+- Draggable route (if already implemented)
+- Polyline update
+- Real-time route refresh
+
+Fullscreen mode should improve:
+- visibility of route dragging
+- easier editing of corridor/path
+- better UX for long-haul routes
+
+==================================================
+5. STATE TABLE VISIBILITY RULES
+==================================================
+
+State Route Table behavior:
+
+- In fullscreen mode: can be shown as overlay OR side panel
+- Must remain functional (checkboxes + permit types editable)
+- Must update in real time when route is dragged
+
+Do NOT freeze or disable table in fullscreen mode
+
+==================================================
+6. UI REQUIREMENTS
+==================================================
+
+Add smooth transitions:
+
+- fade in fullscreen overlay
+- smooth expand/collapse animation
+- no layout jumping
+
+Add visual cues:
+
+- “Editing Route in Fullscreen Mode”
+- “Press ESC to exit fullscreen” (optional enhancement)
+
+Also support:
+- ESC key closes fullscreen
+- click outside panel closes fullscreen (if overlay approach used)
+
+==================================================
+7. STATE PRESERVATION RULES
+==================================================
+
+When toggling fullscreen ON/OFF:
+
+- DO NOT reset route
+- DO NOT reset selected state checkboxes
+- DO NOT reset permit type selections
+- DO NOT reset pickup/delivery/stops
+- DO NOT re-trigger API calls unnecessarily
+
+Only UI layout changes
+
+==================================================
+8. ACCEPTANCE CRITERIA
+==================================================
+
+A. User can toggle fullscreen map in State tab.
+B. Map expands to full screen without breaking layout.
+C. User can exit fullscreen and return to original UI.
+D. State table remains functional in both modes.
+E. Route dragging still works in fullscreen mode.
+F. Pickup, delivery, and stops remain unchanged.
+G. No data resets when toggling fullscreen.
+H. Existing features in other tabs are not affected.
+
+==================================================
+9. IMPORTANT CONSTRAINT
+==================================================
+
+Do NOT modify:
+- Pickup & Delivery tab
+- Stops logic
+- Equipment logic
+- Company switcher
+- Annual permit logic
+- RPA logic
+- Dashboard
+- Review page (except reading updated state data)
+- Any backend logic
+
+Only enhance State tab map UX with fullscreen capability.
+
+==================================================
+END OF TASK
+==================================================
