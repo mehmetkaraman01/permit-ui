@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "osN1Lq_dCft5iQegs0U7Y"
+uri = "file://permitroute-src.zip"
+type = "unspecified"
+title = "PermitRoute AI — Source Code"
